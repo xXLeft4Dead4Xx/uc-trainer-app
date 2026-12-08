@@ -3,3 +3,6 @@
 
 ## Lern-Trainer (`/lernen/`)
 Eigene Lern-App im Unterordner `lernen/`: PDFs und Fotos hochladen → KI-Zusammenfassung und Lernfragen, Lernrunden mit den Reitern Schlecht / Mittelmäßig / Gut, Fortschritt bis 100 % und Probe-Klassenarbeit als PDF. Aufruf: https://xxleft4dead4xx.github.io/uc-trainer-app/lernen/
+
+## PCB-Werkstatt (`/pcb/`)
+Schaltplan- und Platinen-Editor fürs iPad: Bauteile platzieren, Leiterbahnen von Hand oder per Autorouter verlegen, Masseflächen, ERC/DRC, Gerber-, Bohr-, Stücklisten- und Gehäuse-Export, eigene Bauteile und Footprints. Läuft offline und lässt sich als App installieren. Aufruf: https://xxleft4dead4xx.github.io/uc-trainer-app/pcb/
