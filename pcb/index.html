@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.__STANDALONE=true;window.__VERSION="202612081010";</script>
+<script>window.__STANDALONE=true;window.__VERSION="202612091253";</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -353,6 +353,7 @@ const SYM={
   for(let j=0;j<rc;j++){const k=lc+j,y=y0+(rows-1-j)*G,x=hw+G,num=String(k+1);g.push(L(hw,y,x,y),TX(hw-0.5,y,nm[k]||'',1.1,'r'),TX(hw+1.27,y-0.65,num,0.85));pins.push({n:num,name:nm[k]||num,x,y});}
   return {g,pins};},
  USR:p=>buildUSym(usymDef(p.sym)),
+ MOD:p=>{const d=MODDEF[p.mod];return buildUSym({pins:d?d.pins.map((q,i)=>({n:String(i+1),name:q[0],side:q[1]})):[]});},
  CONN:p=>{const n=Math.max(1,(p.pins|0)||2),y0=-(n-1)*1.27,g=[RC(-2.54,y0-1.27,1.27,y0+(n-1)*G+1.27)],pins=[];
   for(let i=0;i<n;i++){const y=y0+i*G;g.push(L(-5.08,y,-2.54,y),TX(-0.6,y,String(i+1),0.95));pins.push({n:String(i+1),name:String(i+1),x:-5.08,y});}
   return {g,pins};}
@@ -363,6 +364,40 @@ const NESP='EN,VP,VN,D34,D35,D32,D33,D25,D26,D27,D14,D12,D13,GND,VIN,3V3,GND,D15
 const NNANO='TX1,RX0,RST,GND,D2,D3,D4,D5,D6,D7,D8,D9,D10,D11,D12,D13,3V3,AREF,A0,A1,A2,A3,A4,A5,A6,A7,5V,RST,GND,VIN';
 const NMEGA='RST,RXD,TXD,PD2,PD3,PD4,VCC,GND,XTAL1,XTAL2,PD5,PD6,PD7,PB0,PB1,PB2,MOSI,MISO,SCK,AVCC,AREF,GND,PC0,PC1,PC2,PC3,SDA,SCL';
 const FP2R=['AXIAL-10.16','AXIAL-7.62','R0603','R0805','R1206'];
+/* ---------- Module & Sensoren ---------- */
+const MODDEF={
+ HX711:{n:'HX711 Wägezellen-Verstärker',val:'HX711',pre:'A',kind:'ends',rs:29.21,ends:[6,4],size:[34.2,21],pins:[['E+','L'],['E-','L'],['A-','L'],['A+','L'],['B-','L'],['B+','L'],['GND','R'],['DT','R'],['SCK','R'],['VCC','R']],note:'Grünes Standardmodul: 6 Pins Wägezellen-Seite, 4 Pins Controller-Seite. Reihenabstand und Pinfolge am eigenen Modul nachmessen – es gibt Varianten.'},
+ LOADC:{n:'Wägezelle (Anschluss)',val:'Wägezelle',pre:'J',kind:'row',fp:'XH',pins:[['E+','L'],['E-','L'],['A-','L'],['A+','L']],note:'Übliche Aderfarben: E+ rot, E- schwarz, A- weiß, A+ grün – nicht genormt, Datenblatt der Wägezelle prüfen.'},
+ DHT22:{n:'DHT22 / AM2302 Feuchtesensor',val:'DHT22',pre:'U',kind:'row',pins:[['VDD','T'],['DATA','R'],['NC','R'],['GND','B']],note:'Einzelner Sensor: Pin 1 links bei Blick auf das Gitter, 10 kΩ Pull-up an DATA. Als 3-Pin-Modul ist die Reihenfolge je nach Hersteller anders.'},
+ I2C4:{n:'I²C-Sensor (BME280, SHT31, AHT20 …)',val:'BME280',pre:'U',kind:'row',pins:[['VCC','T'],['GND','B'],['SCL','R'],['SDA','R']],note:'Die meisten Module: VCC, GND, SCL, SDA. Manche haben GND zuerst – Beschriftung auf dem Modul prüfen.'},
+ DS18B20:{n:'DS18B20 Temperatursensor',val:'DS18B20',pre:'U',kind:'to92',pins:[['GND','B'],['DQ','R'],['VDD','T']],note:'TO-92 von vorn (flache Seite): GND, DQ, VDD. 4,7 kΩ Pull-up an DQ. Wasserdichte Kabelversion: rot VDD, schwarz GND, gelb DQ.'},
+ MAX6675:{n:'MAX6675 Thermoelement-Modul',val:'MAX6675',pre:'A',kind:'row',pins:[['GND','B'],['VCC','T'],['SCK','R'],['CS','R'],['SO','R']],note:'Thermoelement Typ K an die Schraubklemme des Moduls.'},
+ NTC:{n:'NTC-Fühler (Anschluss)',val:'100k NTC',pre:'J',kind:'row',fp:'XH',pins:[['NTC1','L'],['NTC2','L']],note:'Mit Festwiderstand als Spannungsteiler an einen ADC-Pin.'},
+ WS2812:{n:'WS2812B LED-Streifen (Anschluss)',val:'WS2812B',pre:'J',kind:'row',fp:'XH',pins:[['+5V','T'],['DIN','L'],['GND','B']],note:'330 Ω in DIN und 1000 µF an +5V/GND nahe am Streifen empfohlen.'},
+ SSD1306:{n:'OLED 0,96" I²C (SSD1306)',val:'SSD1306',pre:'A',kind:'row',pins:[['GND','B'],['VCC','T'],['SCL','L'],['SDA','L']],note:'Es gibt Module mit VCC und GND vertauscht – Aufdruck prüfen.'},
+ ST7789:{n:'TFT 1,3" SPI (ST7789)',val:'ST7789',pre:'A',kind:'row',pins:[['GND','B'],['VCC','T'],['SCL','L'],['SDA','L'],['RES','L'],['DC','L'],['BLK','L']]},
+ ILI9341:{n:'TFT 2,8" SPI Touch (ILI9341)',val:'ILI9341',pre:'A',kind:'row',pins:[['VCC','T'],['GND','B'],['CS','L'],['RESET','L'],['DC','L'],['MOSI','L'],['SCK','L'],['LED','L'],['MISO','L'],['T_CLK','R'],['T_CS','R'],['T_DIN','R'],['T_DO','R'],['T_IRQ','R']],note:'14-Pin-Stiftleiste des roten Standardmoduls. Die SD-Karten-Pins auf der anderen Seite sind hier nicht enthalten.'},
+ NEXTION:{n:'Nextion-Display',val:'Nextion',pre:'A',kind:'row',fp:'XH',pins:[['+5V','T'],['TX','R'],['RX','R'],['GND','B']],note:'TX des Displays an RX des Controllers und umgekehrt.'},
+ LCDI2C:{n:'LCD 16×2 mit I²C-Adapter',val:'LCD1602 I2C',pre:'A',kind:'row',pins:[['GND','B'],['VCC','T'],['SDA','L'],['SCL','L']]},
+ RELAY:{n:'Relais-Modul (Steuerseite)',val:'Relais 5V',pre:'A',kind:'row',pins:[['VCC','T'],['GND','B'],['IN','L']],note:'Die Lastseite (COM, NO, NC) hat eigene Schraubklemmen am Modul.'},
+ A4988:{n:'A4988 / DRV8825 Schrittmotortreiber',val:'A4988',pre:'A',kind:'dip',rs:12.7,pins:[['EN','L'],['MS1','L'],['MS2','L'],['MS3','L'],['RST','L'],['SLP','L'],['STEP','L'],['DIR','L'],['GND','R'],['VDD','R'],['1B','R'],['1A','R'],['2A','R'],['2B','R'],['GND','R'],['VMOT','R']],note:'Pololu-Format, Reihenabstand 12,7 mm. Beim DRV8825 heißen MS1–3 M0–M2, die Lage ist gleich. 100 µF an VMOT nicht vergessen.'},
+ L298N:{n:'L298N Motortreiber (Steuerung)',val:'L298N',pre:'A',kind:'row',pins:[['ENA','L'],['IN1','L'],['IN2','L'],['IN3','L'],['IN4','L'],['ENB','L']],note:'Motoren und Versorgung haben Schraubklemmen am Modul.'},
+ BUCK:{n:'Step-Down-Modul (LM2596, MP1584)',val:'Step-Down',pre:'A',kind:'row',fp:'TERM',pins:[['IN+','L'],['IN-','L'],['OUT+','R'],['OUT-','R']],note:'Ausgangsspannung vor dem Anschließen am Poti einstellen.'},
+ USBC:{n:'USB-C-Breakout (Strom)',val:'USB-C',pre:'J',kind:'row',pins:[['VBUS','R'],['GND','R']],note:'Lötpunkte unterscheiden sich je nach Breakout – hier als Stift- oder Kabelanschluss.'},
+ D1MINI:{n:'Wemos D1 mini (ESP8266)',val:'D1 mini',pre:'A',kind:'dip',rs:22.86,pins:[['RST','L'],['A0','L'],['D0','L'],['D5','L'],['D6','L'],['D7','L'],['D8','L'],['3V3','L'],['5V','R'],['GND','R'],['D4','R'],['D3','R'],['D2','R'],['D1','R'],['RX','R'],['TX','R']],note:'Reihenabstand 22,86 mm – am eigenen Board nachmessen.'},
+ PICO:{n:'Raspberry Pi Pico',val:'Pico',pre:'A',kind:'dip',rs:17.78,pins:'GP0 GP1 GND GP2 GP3 GP4 GP5 GND GP6 GP7 GP8 GP9 GND GP10 GP11 GP12 GP13 GND GP14 GP15 GP16 GP17 GND GP18 GP19 GP20 GP21 GND GP22 RUN GP26 GP27 AGND GP28 ADC_VREF 3V3 3V3_EN GND VSYS VBUS'.split(' ').map((n,i)=>[n,i<20?'L':'R']),note:'Reihenabstand 17,78 mm.'},
+ HCSR04:{n:'HC-SR04 Ultraschallsensor',val:'HC-SR04',pre:'A',kind:'row',pins:[['VCC','T'],['TRIG','L'],['ECHO','L'],['GND','B']],note:'ECHO liefert 5 V – an ESP32 über Spannungsteiler.'},
+ PIR:{n:'PIR-Bewegungsmelder HC-SR501',val:'HC-SR501',pre:'A',kind:'row',pins:[['VCC','T'],['OUT','L'],['GND','B']]},
+ KY040:{n:'Drehgeber KY-040',val:'KY-040',pre:'A',kind:'row',pins:[['CLK','L'],['DT','L'],['SW','L'],['+','T'],['GND','B']]},
+ DS3231:{n:'Echtzeituhr DS3231 (ZS-042)',val:'DS3231',pre:'A',kind:'row',pins:[['32K','L'],['SQW','L'],['SCL','L'],['SDA','L'],['VCC','T'],['GND','B']]},
+ SDCARD:{n:'microSD-Modul (SPI)',val:'microSD',pre:'A',kind:'row',pins:[['GND','B'],['VCC','T'],['MISO','L'],['MOSI','L'],['SCK','L'],['CS','L']]},
+ MPU6050:{n:'MPU6050 Lagesensor (GY-521)',val:'MPU6050',pre:'A',kind:'row',pins:[['VCC','T'],['GND','B'],['SCL','L'],['SDA','L'],['XDA','R'],['XCL','R'],['AD0','R'],['INT','R']]},
+ SERVO:{n:'Servo (Anschluss)',val:'Servo',pre:'J',kind:'row',pins:[['GND','B'],['+5V','T'],['SIG','L']],note:'Kabelfarben meist braun GND, rot +5V, orange Signal.'},
+ FAN:{n:'Lüfter 3-Pin (Anschluss)',val:'Lüfter 12V',pre:'J',kind:'row',fp:'XH',pins:[['GND','B'],['+12V','T'],['TACH','L']],note:'Für PWM-Lüfter mit 4 Pins einen Stecker mit 4 Pins nehmen. Bei 2-Pin-Lüftern bleibt TACH frei.'}
+};
+const modFps=d=>d.kind==='dip'||d.kind==='ends'?['MOD','HDR']:d.kind==='to92'?['TO92','XH','HDR','TERM']:['HDR','XH','JST','TERM','T35'];
+const MODLIB=Object.entries(MODDEF).map(([id,d])=>({t:'MOD',mod:id,n:d.n,pre:d.pre||'A',val:d.val,fps:modFps(d),fp:d.fp||modFps(d)[0],rs:d.rs}));
+
 const LIB=[
  ['Passiv',[
   {t:'R',n:'Widerstand',pre:'R',val:'10k',fps:FP2R},
@@ -387,7 +422,14 @@ const LIB=[
   {t:'IC',n:'IC allgemein',pre:'U',val:'IC',pins:8,names:'',rs:7.62,fps:['DIP','SOIC']},
   {t:'IC',n:'ATmega328P',pre:'U',val:'ATmega328P',pins:28,names:NMEGA,rs:7.62,fps:['DIP','SOIC']},
   {t:'IC',n:'ESP32 DevKit (30 Pins)',pre:'M',val:'ESP32-DevKit',pins:30,names:NESP,rs:25.4,fps:['DIP']},
-  {t:'IC',n:'Arduino Nano',pre:'M',val:'Arduino Nano',pins:30,names:NNANO,rs:15.24,fps:['DIP']}]],
+  {t:'IC',n:'Arduino Nano',pre:'M',val:'Arduino Nano',pins:30,names:NNANO,rs:15.24,fps:['DIP']},
+  {t:'IC',n:'HX711 (Einzelchip)',pre:'U',val:'HX711',pins:16,names:'VSUP,BASE,AVDD,VFB,AGND,VBG,INA-,INA+,INB-,INB+,PD_SCK,DOUT,XO,XI,RATE,DVDD',rs:7.62,fp:'SOIC',fps:['SOIC','DIP']},
+  {t:'IC',n:'ULN2003 Darlington-Treiber',pre:'U',val:'ULN2003',pins:16,names:'IN1,IN2,IN3,IN4,IN5,IN6,IN7,GND,COM,OUT7,OUT6,OUT5,OUT4,OUT3,OUT2,OUT1',rs:7.62,fps:['DIP','SOIC']},
+  {t:'IC',n:'74HC595 Schieberegister',pre:'U',val:'74HC595',pins:16,names:'QB,QC,QD,QE,QF,QG,QH,GND,QH\',SRCLR,SRCLK,RCLK,OE,SER,QA,VCC',rs:7.62,fps:['DIP','SOIC']},
+  {t:'IC',n:'PCF8574 I²C-Portexpander',pre:'U',val:'PCF8574',pins:16,names:'A0,A1,A2,P0,P1,P2,P3,VSS,P4,P5,P6,P7,INT,SCL,SDA,VDD',rs:7.62,fps:['DIP','SOIC']},
+  {t:'IC',n:'MCP23017 I²C-Portexpander',pre:'U',val:'MCP23017',pins:28,names:'GPB0,GPB1,GPB2,GPB3,GPB4,GPB5,GPB6,GPB7,VDD,VSS,NC,SCK,SDA,NC,A0,A1,A2,RESET,INTB,INTA,GPA0,GPA1,GPA2,GPA3,GPA4,GPA5,GPA6,GPA7',rs:7.62,fps:['DIP','SOIC']},
+  {t:'IC',n:'PC817 Optokoppler',pre:'U',val:'PC817',pins:4,names:'A,K,E,C',rs:7.62,fps:['DIP']}]],
+ ['Module & Sensoren',MODLIB],
  ['Anschlüsse & Bedienung',[
   {t:'CONN',n:'Stiftleiste',pre:'J',val:'Header',pins:4,fp:'HDR',fps:['HDR','HDR2','TERM','T35','JST','XH']},
   {t:'CONN',n:'Schraubklemme',pre:'J',val:'Klemme',pins:2,fp:'TERM',fps:['TERM','T35','HDR','JST','XH']},
@@ -412,7 +454,7 @@ const isPow=p=>p.t==='GND'||p.t==='PWR';
 const SC=new Map();
 let USYM={},GLIBREF={fp:{},sym:{}};function setUserSym(o){USYM=o||{};SC.clear();}function setGlib(o){GLIBREF=o||{fp:{},sym:{}};SC.clear();FPC.clear();}
 const usymDef=id=>USYM[id]||(GLIBREF.sym||{})[id]||null;
-function symOf(p){const k=p.t+'|'+(p.pins||'')+'|'+(p.names||'')+'|'+(p.sym||'');let s=SC.get(k);if(!s){s=SYM[p.t](p);s.bb=primBB(s.g);SC.set(k,s);}return s;}
+function symOf(p){const k=p.t+'|'+(p.pins||'')+'|'+(p.names||'')+'|'+(p.sym||'')+'|'+(p.mod||'');let s=SC.get(k);if(!s){s=SYM[p.t](p);s.bb=primBB(s.g);SC.set(k,s);}return s;}
 function primBB(g){let a=[1e9,1e9,-1e9,-1e9];const ad=(x,y)=>{a[0]=Math.min(a[0],x);a[1]=Math.min(a[1],y);a[2]=Math.max(a[2],x);a[3]=Math.max(a[3],y);};
  for(const q of g){if(q[0]==='l'){ad(q[1],q[2]);ad(q[3],q[4]);}else if(q[0]==='p'){for(let i=0;i<q[1].length;i+=2)ad(q[1][i],q[1][i+1]);}else if(q[0]==='c'||q[0]==='a'){ad(q[1]-q[3],q[2]-q[3]);ad(q[1]+q[3],q[2]+q[3]);}}
  return a;}
@@ -421,18 +463,19 @@ function partPins(p){return symOf(p).pins.map(q=>{const [x,y]=tp(p,q.x,q.y);retu
 function partBB(p){const b=symOf(p).bb,c=[tp(p,b[0],b[1]),tp(p,b[2],b[3])];return [Math.min(c[0][0],c[1][0]),Math.min(c[0][1],c[1][1]),Math.max(c[0][0],c[1][0]),Math.max(c[0][1],c[1][1])];}
 function nextRef(P,pre){if(!pre)return '';let m=0;const re=new RegExp('^'+pre+'(\\d+)$');for(const q of P.sch.parts){const r=re.exec(q.ref);if(r)m=Math.max(m,+r[1]);}return pre+(m+1);}
 function newPart(P,it,x,y){const p={id:uid(),t:it.t,ref:nextRef(P,it.pre),val:it.val,x,y,r:0};
- if(it.fps)p.fp=it.fp||it.fps[0];else if(it.fp)p.fp=it.fp;if(it.sym)p.sym=it.sym;if(it.pins)p.pins=it.pins;if(it.names!==undefined)p.names=it.names;if(it.rs)p.rs=it.rs;return p;}
-function fpChoices(p){const m=LIB.flatMap(c=>c[1]).find(it=>it.t===p.t);if(p.t==='IC'){const n=p.pins||8,o=['DIP'];if(!p.rs||+p.rs===7.62)o.push('SOIC','TSSOP');if(n===5)o.push('SOT235');if(n===6)o.push('SOT236');return o;}if(p.t==='CONN')return ['HDR','HDR2','TERM','T35','JST','XH'];return m&&m.fps?m.fps:[];}
+ if(it.fps)p.fp=it.fp||it.fps[0];else if(it.fp)p.fp=it.fp;if(it.sym)p.sym=it.sym;if(it.mod)p.mod=it.mod;if(it.pins)p.pins=it.pins;if(it.names!==undefined)p.names=it.names;if(it.rs)p.rs=it.rs;return p;}
+function fpChoices(p){if(p.t==='MOD'){const d=MODDEF[p.mod];return d?modFps(d):['HDR'];}const m=LIB.flatMap(c=>c[1]).find(it=>it.t===p.t);if(p.t==='IC'){const n=p.pins||8,o=['DIP'];if(!p.rs||+p.rs===7.62)o.push('SOIC','TSSOP');if(n===5)o.push('SOT235');if(n===6)o.push('SOT236');return o;}if(p.t==='CONN')return ['HDR','HDR2','TERM','T35','JST','XH'];return m&&m.fps?m.fps:[];}
 
 /* ---------- Footprints ---------- */
 function circPts(cx,cy,r,n=28,a0=0,a1=Math.PI*2){const s=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;s.push(cx+r*Math.cos(a),cy+r*Math.sin(a));}return s;}
 function segs(pts,closed){const o=[];for(let i=0;i+3<pts.length;i+=2)o.push([pts[i],pts[i+1],pts[i+2],pts[i+3]]);if(closed)o.push([pts[pts.length-2],pts[pts.length-1],pts[0],pts[1]]);return o;}
 const rsegs=(x1,y1,x2,y2)=>segs([x1,y1,x2,y1,x2,y2,x1,y2],1);
 const ICF=new Set(['DIP','SOIC','TSSOP','SOT235','SOT236']),CNF=new Set(['HDR','HDR2','TERM','T35','JST','XH']);
-function fpKey(p){const f=String(p.fp||'');if(f.startsWith('U:'))return f;if(p.t==='IC'){if(f&&!ICF.has(f))return f;const n=p.pins||8,e=n+(n%2);if(f==='SOIC'||f==='TSSOP')return f+'-'+e;if(f==='SOT235'||f==='SOT236')return f;return 'DIP-'+e+'-'+(p.rs||7.62);}if(p.t==='CONN'){if(f&&!CNF.has(f))return f;return (f||'HDR')+'-'+(p.pins||2);}return f||'HDR-2';}
-const FPN={AXIAL:'Axial (THT)',CDISC:'Scheibe (THT)',RADIAL:'Radial (THT)',LED:'LED (THT)',TO92:'TO-92',TO220:'TO-220',DIP:'DIP (THT)',SOIC:'SOIC (SMD)',HDR:'Stiftleiste 2,54',TERM:'Schraubklemme 5,08',JST:'JST-PH 2,0',R0603:'0603 (SMD)',R0805:'0805 (SMD)',R1206:'1206 (SMD)',SOD123:'SOD-123 (SMD)',SOT23:'SOT-23 (SMD)',SOT223:'SOT-223 (SMD)',TACT6:'Taster 6×6',HC49:'HC-49',POT:'Trimmer 3-pol.',XH:'JST-XH 2,5',T35:'Schraubklemme 3,5',HDR2:'Stiftleiste 2×N',SOT235:'SOT-23-5 (SMD)',SOT236:'SOT-23-6 (SMD)',TSSOP:'TSSOP (SMD)',SMA:'SMA / DO-214AC (SMD)',CPSMD:'SMD-Elko',BUZ12:'Summer Ø12 (THT)'};
+function fpKey(p){const f=String(p.fp||'');if(f.startsWith('U:'))return f;if(p.t==='IC'){if(f&&!ICF.has(f))return f;const n=p.pins||8,e=n+(n%2);if(f==='SOIC'||f==='TSSOP')return f+'-'+e;if(f==='SOT235'||f==='SOT236')return f;return 'DIP-'+e+'-'+(p.rs||7.62);}if(p.t==='MOD'){const d=MODDEF[p.mod]||{pins:[],kind:'row'},n=d.pins.length;if(!f||f==='MOD'){if(d.kind==='dip')return `DIP-${n+(n%2)}-${p.rs||d.rs}`;if(d.kind==='ends')return `MODE-${p.mod}-${p.rs||d.rs}`;if(d.kind==='to92')return 'TO92';return 'HDR-'+n;}if(CNF.has(f))return f+'-'+n;return f;}
+ if(p.t==='CONN'){if(f&&!CNF.has(f))return f;return (f||'HDR')+'-'+(p.pins||2);}return f||'HDR-2';}
+const FPN={AXIAL:'Axial (THT)',CDISC:'Scheibe (THT)',RADIAL:'Radial (THT)',LED:'LED (THT)',TO92:'TO-92',TO220:'TO-220',DIP:'DIP (THT)',SOIC:'SOIC (SMD)',HDR:'Stiftleiste 2,54',TERM:'Schraubklemme 5,08',JST:'JST-PH 2,0',R0603:'0603 (SMD)',R0805:'0805 (SMD)',R1206:'1206 (SMD)',SOD123:'SOD-123 (SMD)',SOT23:'SOT-23 (SMD)',SOT223:'SOT-223 (SMD)',TACT6:'Taster 6×6',HC49:'HC-49',POT:'Trimmer 3-pol.',XH:'JST-XH 2,5',T35:'Schraubklemme 3,5',HDR2:'Stiftleiste 2×N',SOT235:'SOT-23-5 (SMD)',SOT236:'SOT-23-6 (SMD)',TSSOP:'TSSOP (SMD)',SMA:'SMA / DO-214AC (SMD)',CPSMD:'SMD-Elko',BUZ12:'Summer Ø12 (THT)',MODE:'Modul aufgesteckt'};
 let UFP={};function setUserFP(o){UFP=o||{};FPC.clear();}
-function fpLabel(k){if(String(k).startsWith('U:')){const d=UFP[k.slice(2)]||(GLIBREF.fp||{})[k.slice(2)];return 'Eigener: '+(d?d.name:'(fehlt)');}const [b,m]=k.split('/');const a=b.split('-');let s=FPN[a[0]]||a[0];if(a[0]==='AXIAL'||a[0]==='CDISC')s+=' · '+a[1].replace('.',',')+' mm';if(a[0]==='RADIAL')s+=' · Ø'+a[2].replace('.',',')+' / '+a[1].replace('.',',')+' mm';if(a[0]==='LED')s+=' · '+a[1]+' mm';if(/^(HDR|HDR2|TERM|JST|XH|T35)$/.test(a[0])&&a[1])s+=' · '+a[1]+'-pol.';if(a[0]==='CPSMD')s+=' · Ø'+a[1].replace('.',',')+' mm';if(a[0]==='TSSOP'||a[0]==='SOIC'||a[0]==='DIP')s+=' · '+a[1]+' Pins';if(m)s+=' · '+m.split('').join('-');return s;}
+function fpLabel(k){if(String(k).startsWith('U:')){const d=UFP[k.slice(2)]||(GLIBREF.fp||{})[k.slice(2)];return 'Eigener: '+(d?d.name:'(fehlt)');}const [b,m]=k.split('/');const a=b.split('-');let s=FPN[a[0]]||a[0];if(a[0]==='AXIAL'||a[0]==='CDISC')s+=' · '+a[1].replace('.',',')+' mm';if(a[0]==='RADIAL')s+=' · Ø'+a[2].replace('.',',')+' / '+a[1].replace('.',',')+' mm';if(a[0]==='LED')s+=' · '+a[1]+' mm';if(/^(HDR|HDR2|TERM|JST|XH|T35)$/.test(a[0])&&a[1])s+=' · '+a[1]+'-pol.';if(a[0]==='CPSMD')s+=' · Ø'+a[1].replace('.',',')+' mm';if(a[0]==='MODE')s+=' · Reihenabstand '+String(a[2]).replace('.',',')+' mm';if(a[0]==='TSSOP'||a[0]==='SOIC'||a[0]==='DIP')s+=' · '+a[1]+' Pins';if(m)s+=' · '+m.split('').join('-');return s;}
 const FPC=new Map();
 function makeFP(key,t){const ck=key+'|'+t;if(FPC.has(ck))return FPC.get(ck);
  const pads=[],silk=[];const add=(num,x,y,s,w,h,d=0)=>pads.push({num:String(num),x,y,s,w,h,d});const S=(...q)=>silk.push(...q);
@@ -461,6 +504,7 @@ function makeFP(key,t){const ck=key+'|'+t;if(FPC.has(ck))return FPC.get(ck);
   case 'SOT223':{for(let i=0;i<3;i++)add(i+1,(i-1)*2.3,3.15,'R',1.0,2.0);add(4,0,-3.15,'R',3.3,2.0);S(...rsegs(-3.4,-1.85,3.4,1.85));break;}
   case 'TACT6':{add(1,-3.25,-2.25,'C',2,2,1.0);add(1,3.25,-2.25,'C',2,2,1.0);add(2,-3.25,2.25,'C',2,2,1.0);add(2,3.25,2.25,'C',2,2,1.0);S([-2,-3.1,2,-3.1],[-2,3.1,2,3.1],[-3.1,-1,-3.1,1],[3.1,-1,3.1,1],...segs(circPts(0,0,1.75),0));break;}
   case 'HC49':{add(1,-2.44,0,'C',1.6,1.6,0.8);add(2,2.44,0,'C',1.6,1.6,0.8);S([-3.2,-2.3,3.2,-2.3],[-3.2,2.3,3.2,2.3],...segs(circPts(-3.2,0,2.3,12,Math.PI/2,Math.PI*1.5),0),...segs(circPts(3.2,0,2.3,12,-Math.PI/2,Math.PI/2),0));break;}
+  case 'MODE':{const d=MODDEF[a[1]];if(!d)break;const rs=n2||d.rs,[na,nb]=d.ends;for(let i=0;i<na;i++)add(i+1,-rs/2,(i-(na-1)/2)*G,i?'C':'R',1.7,1.7,1.0);for(let j=0;j<nb;j++)add(na+j+1,rs/2,(j-(nb-1)/2)*G,'C',1.7,1.7,1.0);const [bw,bh]=d.size||[rs+5,Math.max(na,nb)*G+4];S(...rsegs(-bw/2,-bh/2,bw/2,bh/2),...rsegs(-rs/2-1.27,-na*1.27,-rs/2+1.27,na*1.27),...rsegs(rs/2-1.27,-nb*1.27,rs/2+1.27,nb*1.27));break;}
   case 'POT':{for(let i=0;i<3;i++)add(i+1,(i-1)*G,0,'C',1.6,1.6,0.9);S(...rsegs(-4.9,-2.6,4.9,2.6));break;}
   default:{add(1,0,0,'C',1.7,1.7,1.0);}
  }
@@ -511,7 +555,7 @@ function netlist(P){const S=P.sch,U=UF(),cnt=new Map(),inc=k=>cnt.set(k,(cnt.get
  return {nets,pinNet,cnt,tj,pinRecs,junc,netOfKey};}
 
 /* ---------- Platine: Pads, Verbindungen ---------- */
-function syncPCB(P){const ids=new Set();let nx=P.pcb.w+6,ny=4;const F=P.pcb.fps;
+function syncPCB(P){const ids=new Set();let nx=P.pcb.w+6,ny=4;const F=P.pcb.fps;for(const p of P.sch.parts){const r=F[p.id];if(!r||isPow(p))continue;const b=fpBB(p,r);if(b[0]>P.pcb.w+1&&b[2]<nx+60)ny=Math.max(ny,b[3]+3);}
  for(const p of P.sch.parts){if(isPow(p))continue;ids.add(p.id);if(!F[p.id]){const b=fpOf(p).bb;F[p.id]={x:+(nx-b[0]).toFixed(2),y:+(ny-b[1]).toFixed(2),r:0,side:'F'};ny+=b[3]-b[1]+3;if(ny>P.pcb.h+20){ny=4;nx+=14;}}}
  for(const id in F)if(!ids.has(id))delete F[id];}
 function pcbPads(P,NL){const out=[];for(const p of P.sch.parts){if(isPow(p))continue;const rec=P.pcb.fps[p.id];if(!rec)continue;const f=fpOf(p),rot=((rec.r||0)%180)!==0;
@@ -868,7 +912,7 @@ function drawPart(pen,p,col,C){const s=symOf(p),r=(p.r||0)&3,T=(x,y)=>tp(p,x,y),
  const bb=partBB(p),cx=(bb[0]+bb[2])/2,cy=(bb[1]+bb[3])/2;
  if(p.t==='GND'){const t=T(0,3.0);pen.text(t[0],t[1],p.val,1.15,'c',col);}
  else if(p.t==='PWR'){const t=T(0,-2.45);pen.text(t[0],t[1],p.val,1.15,'c',col,1);}
- else if(r%2===0||p.t==='IC'||p.t==='OPAMP'||p.t==='USR'){pen.text(cx,bb[1]-1.0,p.ref,1.3,'c',C.ref,1);pen.text(cx,bb[3]+1.0,p.val,1.3,'c',C.text);}
+ else if(r%2===0||p.t==='IC'||p.t==='OPAMP'||p.t==='USR'||p.t==='MOD'){pen.text(cx,bb[1]-1.0,p.ref,1.3,'c',C.ref,1);pen.text(cx,bb[3]+1.0,p.val,1.3,'c',C.text);}
  else{pen.text(bb[2]+0.6,cy-0.9,p.ref,1.3,'l',C.ref,1);pen.text(bb[2]+0.6,cy+0.9,p.val,1.3,'l',C.text);}}
 const onSh=o=>(o.sh||0)===ST.sheet;
 const shParts=()=>P.sch.parts.filter(onSh),shWires=()=>P.sch.wires.filter(onSh),shLabels=()=>P.sch.labels.filter(onSh);
@@ -973,13 +1017,13 @@ async function delSheet(){const S=P.sch;if(S.sheets.length<2)return toast('Das l
 
 
 /* ---------- Bibliothek ---------- */
-function symSVG(it){const p={t:it.t,pins:it.pins,names:it.t==='IC'?'':it.names,sym:it.sym,x:0,y:0,r:0,val:it.val};const s=symOf(p),b=s.bb,pen=svgPen();drawPart(pen,{...p,ref:'',val:isPow(p)?it.val:''},'currentColor',{sel:'x',ref:'currentColor',text:'currentColor'});
+function symSVG(it){const p={t:it.t,pins:it.pins,names:it.t==='IC'?'':it.names,sym:it.sym,mod:it.mod,x:0,y:0,r:0,val:it.val};const s=symOf(p),b=s.bb,pen=svgPen();drawPart(pen,{...p,ref:'',val:isPow(p)?it.val:''},'currentColor',{sel:'x',ref:'currentColor',text:'currentColor'});
  const pad=1.5,w=b[2]-b[0]+pad*2,h=b[3]-b[1]+pad*2+(isPow(p)?3:0);return `<svg viewBox="${b[0]-pad} ${b[1]-pad-(p.t==='PWR'?3:0)} ${w} ${h}" preserveAspectRatio="xMidYMid meet">${pen.o.join('')}</svg>`;}
 function renderLib(){const q=($('#libq').value||'').toLowerCase().trim();let h='';
  const own=usymItems().filter(it=>!q||(it.n+' '+it.val).toLowerCase().includes(q));h+=`<div class="lcat" style="display:flex;justify-content:space-between;align-items:center">Eigene Bauteile<button class="btn" data-newsym="1" style="height:32px;font-size:12.5px;padding:0 10px">+ Neu</button></div>`;if(!own.length&&!q)h+='<p class="note" style="padding:0 8px 6px;margin:0">Module wie HX711, Relais oder Displays als eigenes Symbol anlegen.</p>';
  for(const it of own)h+=`<button class="li${ST.place&&ST.place.sym===it.sym?' on':''}" data-u="${esc(it.sym)}">${symSVG(it)}<span>${esc(it.n)}<small>${it.glob?'Bibliothek · ':''}${symOf({t:'USR',sym:it.sym}).pins.length} Pins</small></span></button>`;
  for(const [cat,items] of LIB){const f=items.filter(it=>!q||(it.n+' '+it.val+' '+it.t+' '+cat).toLowerCase().includes(q));if(!f.length)continue;h+=`<div class="lcat">${esc(cat)}</div>`;
-  for(const it of f){const i=LIB.flatMap(c=>c[1]).indexOf(it);h+=`<button class="li${ST.place===it?' on':''}" data-i="${i}">${symSVG(it)}<span>${esc(it.n)}<small>${esc(it.t==='IC'||it.t==='CONN'?(it.pins+' Pins'):it.val)}</small></span></button>`;}}
+  for(const it of f){const i=LIB.flatMap(c=>c[1]).indexOf(it);h+=`<button class="li${ST.place===it?' on':''}" data-i="${i}">${symSVG(it)}<span>${esc(it.n)}<small>${esc(it.t==='IC'||it.t==='CONN'?(it.pins+' Pins'):it.t==='MOD'?MODDEF[it.mod].pins.length+' Pins':it.val)}</small></span></button>`;}}
  $('#libl').innerHTML=h||'<p class="note" style="padding:8px">Nichts gefunden.</p>';}
 
 /* ---------- Werkzeugleisten ---------- */
@@ -1030,10 +1074,11 @@ const XB='<button class="x" data-close="propS" aria-label="Schließen">✕</butt
 function propsSch(){const el=$('#propS'),h=ST.sel;let s='';
  if(h&&h.k==='part'){const p=partById(h.id);if(!p){ST.sel=null;return propsSch();}const m=META[p.t]||{};
   if(isPow(p)){s+=`<div class="ph"><b>${esc(p.val)}</b><span>${p.t==='GND'?'Masse-Symbol':'Versorgungs-Symbol'}</span>${XB}</div>`+F('Netzname','part.val',p.val)+`<p class="note">Alle Symbole und Labels mit gleichem Namen sind miteinander verbunden.</p>`;}
-  else{const N=nl();s+=`<div class="ph"><b>${esc(p.ref)}</b><span>${esc(p.t==='USR'?((P.symlib[p.sym]||{}).name||'Eigenes Bauteil'):(m.n||p.t))}</span>${XB}</div><div class="pg">`+F('Bezeichner','part.ref',p.ref)+F('Wert','part.val',p.val)+F('LCSC-Nr.','part.lcsc',p.lcsc||'')+
+  else{const N=nl();s+=`<div class="ph"><b>${esc(p.ref)}</b><span>${esc(p.t==='MOD'?(MODDEF[p.mod]||{}).n||'Modul':p.t==='USR'?((P.symlib[p.sym]||{}).name||'Eigenes Bauteil'):(m.n||p.t))}</span>${XB}</div><div class="pg">`+F('Bezeichner','part.ref',p.ref)+F('Wert','part.val',p.val)+F('LCSC-Nr.','part.lcsc',p.lcsc||'')+
    F('Footprint','part.fp',p.fp,{sel:fpOptions(p),re:1})+fpPreview(p);
    if(p.t==='IC')s+=F('Pins','part.pins',p.pins||8,{num:1,step:1,min:1,re:1})+F('Reihenabstand','part.rs',p.rs||7.62,{sel:[[7.62,'7,62 mm (300 mil)'],[10.16,'10,16 mm'],[15.24,'15,24 mm (600 mil)'],[22.86,'22,86 mm'],[25.4,'25,40 mm']],re:1})+F('Pin-Namen','part.names',(p.names||'').split(',').join(', '),{ta:1})+'<p class="note" style="margin-top:-2px">Namen durch Komma trennen, Reihenfolge = Pin 1, 2, 3 … Module wie ESP32: Reihenabstand am Board nachmessen.</p>';
    if(p.t==='CONN')s+=F('Pins','part.pins',p.pins||2,{num:1,step:1,min:1,re:1});
+   if(p.t==='MOD'){const d=MODDEF[p.mod]||{};if((d.kind==='dip'||d.kind==='ends')&&(!p.fp||p.fp==='MOD'))s+=F('Reihenabstand','part.rs',p.rs||d.rs,{num:1,step:0.01,u:'mm',re:1});if(d.note)s+=`<p class="note" style="margin:-2px 0 12px">${esc(d.note)}</p>`;}
    s+=`</div><div class="br">${p.t==='USR'?B('symed','Bauteil bearbeiten'):''}${B('rot','Drehen','rot')}${B('dup','Duplizieren','dup')}${B('delsel','Löschen','del','dan')}</div>`;
    s+=`<div class="pg"><h3>Anschlüsse</h3><table class="pt">${partPins(p).map(q=>`<tr><td>${esc(q.n)}</td><td>${esc(q.name!==q.n?q.name:'')}</td><td>${esc(N.pinNet.get(p.id+':'+q.n)||'–')}</td></tr>`).join('')}</table></div>`;}}
  else if(h&&h.k==='label'){const l=P.sch.labels.find(q=>q.id===h.id);if(!l){ST.sel=null;return propsSch();}s+=`<div class="ph"><b>${esc(l.text)}</b><span>Netz-Label</span>${XB}</div>`+F('Netzname','label.text',l.text)+F('Ausrichtung','label.al',l.al,{sel:[['l','Text rechts'],['r','Text links']]})+`<div class="br">${B('delsel','Löschen','del','dan')}</div>`;}
@@ -1224,12 +1269,14 @@ function renderView(){const {w,h,d}=sizeCanvas(cv3),x=cv3.getContext('2d'),W=cv3
  const C=conn(),oc=layerCanvas('pv',W,H),y=oc.getContext('2d');y.setTransform(1,0,0,1,0,0);y.clearRect(0,0,W,H);T(y);
  drawCopper(y,side,C,shade(mc,light?-0.08:0.16),{pour:1,pourA:1,real:1,only:it=>it.k!=='pad'});
  x.setTransform(1,0,0,1,0,0);x.drawImage(oc,0,0);T(x);
+ x.save();pathPoly(x,boardPoly(P));x.clip();
  for(const pd of C.pads){if(!onL(pd,side))continue;drawItem(x,pd,0.05,shade(mc,-0.25));drawItem(x,pd,0,fin);}
  if(!P.pcb.rules.tent)for(const v of C.V)drawItem(x,{k:'via',x:v.x,y:v.y,d:v.d},0,fin);
  x.fillStyle='#1d1f1d';for(const pd of C.pads)if(pd.d){x.beginPath();x.arc(pd.x,pd.y,pd.d/2,0,Math.PI*2);x.fill();}for(const v of P.pcb.vias){x.beginPath();x.arc(v.x,v.y,v.h/2,0,Math.PI*2);x.fill();}
  x.globalCompositeOperation='destination-out';for(const hl of P.pcb.holes){x.beginPath();x.arc(hl.x,hl.y,hl.d/2,0,Math.PI*2);x.fill();}x.globalCompositeOperation='source-over';
  x.strokeStyle=light?'#1b1b1b':'#f4f4ee';x.lineWidth=0.16;x.lineCap='round';x.beginPath();for(const p of P.sch.parts){if(isPow(p))continue;const rec=P.pcb.fps[p.id];if(!rec||rec.side!==side)continue;for(const q of fpSilk(p,rec)){x.moveTo(q[0],q[1]);x.lineTo(q[2],q[3]);}}x.stroke();drawSilkExtras(x,s=>s===side,()=>light?'#1b1b1b':'#f4f4ee');
- if(pv.parts){for(const p of P.sch.parts){if(isPow(p))continue;const rec=P.pcb.fps[p.id];if(!rec)continue;const tht=fpOf(p).pads.some(q=>q.d);if(rec.side!==side){if(tht)drawLeads(x,p,rec);continue;}drawBody(x,p,rec);}}
+ x.restore();
+ if(pv.parts){for(const p of P.sch.parts){if(isPow(p))continue;const rec=P.pcb.fps[p.id];if(!rec)continue;{const bb=fpBB(p,rec);if(bb[2]<0||bb[0]>P.pcb.w||bb[3]<0||bb[1]>P.pcb.h)continue;}const tht=fpOf(p).pads.some(q=>q.d);if(rec.side!==side){if(tht)drawLeads(x,p,rec);continue;}drawBody(x,p,rec);}}
  pathPoly(x,boardPoly(P));x.strokeStyle='#0004';x.lineWidth=0.2;x.stroke();}
 function shade(hex,a){const n=parseInt(hex.slice(1),16);let r=n>>16,g=(n>>8)&255,b=n&255;const t=a<0?0:255,k=Math.abs(a);r=Math.round(r+(t-r)*k);g=Math.round(g+(t-g)*k);b=Math.round(b+(t-b)*k);return '#'+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1);}
 function drawLeads(x,p,rec){x.fillStyle='#b9bfc4';for(const q of fpOf(p).pads){if(!q.d)continue;const [a,b]=xf(rec,q.x,q.y);x.beginPath();x.arc(a,b,q.d*0.42,0,Math.PI*2);x.fill();}}
@@ -1237,7 +1284,8 @@ function drawBody(x,p,rec){const f=fpOf(p),k=f.name,a=fpKey(p).split('/')[0].spl
  x.shadowColor='#0007';x.shadowBlur=6;x.shadowOffsetY=1.2*0;const box=(x0,y0,w,h,c,r=0.3)=>{x.fillStyle=c;rrect(x,x0+w/2,y0+h/2,w,h,r);x.fill();};
  const txt=(s,cx,cy,sz,c)=>{x.save();x.shadowBlur=0;x.fillStyle=c;x.font=`500 ${sz}px "IBM Plex Sans",sans-serif`;x.textAlign='center';x.textBaseline='middle';if(rec.side==='B')x.scale(-1,1);x.fillText(s,rec.side==='B'?-cx:cx,cy);x.restore();};
  const lead=(x1,y1,x2,y2)=>{x.save();x.shadowBlur=0;x.strokeStyle='#c4c9cd';x.lineWidth=0.55;x.lineCap='round';x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.stroke();x.restore();};
- if(k==='AXIAL'){const pp=+a[1],bl=Math.min(pp-3.4,6.4)/2;lead(-pp/2,0,pp/2,0);
+ if(p.t==='MOD'&&(k==='DIP'||k==='MODE')){const b=f.bb,w=b[2]-b[0]+(k==='DIP'?2.5:0),h=b[3]-b[1]+(k==='DIP'?6:0),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;box(cx-w/2,cy-h/2,w,h,p.mod==='HX711'?'#1f7a3a':p.mod==='PICO'?'#2e8b57':'#1e4f9a',0.8);x.shadowBlur=0;x.fillStyle='#1b1b1b';for(const q of f.pads){x.fillRect(q.x-1.27,q.y-1.27,2.54,2.54);}x.fillStyle='#d9b45a';for(const q of f.pads){x.beginPath();x.arc(q.x,q.y,0.45,0,Math.PI*2);x.fill();}x.save();x.rotate(h>w*1.3?Math.PI/2:0);txt(String(p.val).slice(0,14),0,0,Math.min(2,Math.min(w,h)*0.14),'#e9efe9');x.restore();}
+ else if(k==='AXIAL'){const pp=+a[1],bl=Math.min(pp-3.4,6.4)/2;lead(-pp/2,0,pp/2,0);
   if(p.t==='D'||p.t==='ZD'){box(-bl,-1.0,bl*2,2.0,p.t==='ZD'?'#c63b2e':'#1c1c1c',1);x.shadowBlur=0;x.fillStyle='#d8d8d8';x.fillRect(-bl+0.5,-1,0.6,2);}
   else if(p.t==='L'){box(-bl,-1.3,bl*2,2.6,'#3e7a4f',1.3);}
   else{box(-bl,-1.15,bl*2,2.3,'#d9c08f',1.1);x.shadowBlur=0;const bd=bands(parseVal(p.val));if(bd){const cols=[RCOL[bd[0]],RCOL[bd[1]],bd[2]>=0?RCOL[bd[2]]:(bd[2]===-1?'#c9a227':'#b8b8b8'),'#c9a227'];[-bl+0.9,-bl+1.8,-bl+2.7,bl-1.0].forEach((px,i)=>{x.fillStyle=cols[i];x.fillRect(px,-1.15,0.55,2.3);});}}}
@@ -1390,7 +1438,7 @@ const cf=$('#cf'),VF={x:-10,y:-10,s:20};
 ST.fe={key:'HDR-4',sel:null,tool:'sel',line:null,cur:null,grid:0.635,fit:0,forPart:null};
 const FPLIST=[['Durchsteck (THT)',['AXIAL-7.62','AXIAL-10.16','CDISC-2.54','CDISC-5.08','RADIAL-2.0-5','RADIAL-2.5-6.3','RADIAL-3.5-8','RADIAL-5.0-10','LED-3','LED-5','TO92','TO220','DIP-8-7.62','DIP-28-7.62','TACT6','HC49','POT-3','BUZ12']],['SMD',['R0603','R0805','R1206','SOD123','SMA','SOT23','SOT235','SOT236','SOT223','SOIC-8','TSSOP-14','CPSMD-5','CPSMD-6.3']],['Stecker',['HDR-4','HDR2-10','JST-3','XH-3','TERM-2','T35-3']]];
 const ICN={DIP:'DIP (THT)',SOIC:'SOIC (SMD)',TSSOP:'TSSOP (SMD)',SOT235:'SOT-23-5 (SMD)',SOT236:'SOT-23-6 (SMD)'};
-function fpOptions(p){const o=fpChoices(p).map(k=>[k,p.t==='IC'?ICN[k]:p.t==='CONN'?FPN[k]:fpLabel(k)]);for(const id in P.fplib)o.push(['U:'+id,'Eigener: '+P.fplib[id].name]);if(p.fp&&!o.some(q=>q[0]===p.fp))o.push([p.fp,fpLabel(p.fp)]);return o;}
+function fpOptions(p){const o=fpChoices(p).map(k=>[k,p.t==='IC'?ICN[k]:p.t==='CONN'?FPN[k]:p.t==='MOD'?(k==='MOD'?'Modul aufstecken (Stiftleisten)':k==='TO92'?'TO-92':FPN[k]+' (Kabel/Stecker)'):fpLabel(k)]);for(const id in P.fplib)o.push(['U:'+id,'Eigener: '+P.fplib[id].name]);if(p.fp&&!o.some(q=>q[0]===p.fp))o.push([p.fp,fpLabel(p.fp)]);return o;}
 function fpSVG(key,t){const f=makeFP(key,t),b=f.bb,pd=1.2,w=b[2]-b[0]+pd*2,h=b[3]-b[1]+pd*2,o=[],N=v=>(+v).toFixed(2);
  for(const q of f.pads){const c=q.d?'#d9a43f':'#d65a3a';if(q.s==='C')o.push(`<circle cx="${N(q.x)}" cy="${N(q.y)}" r="${N(q.w/2)}" fill="${c}"/>`);else{const r=q.s==='O'?Math.min(q.w,q.h)/2:0;o.push(`<rect x="${N(q.x-q.w/2)}" y="${N(q.y-q.h/2)}" width="${N(q.w)}" height="${N(q.h)}" rx="${N(r)}" fill="${c}"/>`);}if(q.d)o.push(`<circle cx="${N(q.x)}" cy="${N(q.y)}" r="${N(q.d/2)}" fill="#0c100e"/>`);}
  if(f.silk.length)o.push(`<path d="${f.silk.map(s=>`M${N(s[0])} ${N(s[1])}L${N(s[2])} ${N(s[3])}`).join('')}" stroke="#eeede4" stroke-width="${N(Math.max(0.15,Math.max(w,h)/80))}" stroke-linecap="round" fill="none"/>`);
@@ -1624,7 +1672,7 @@ function autorouteDlg(){const C=conn(),R=P.pcb.rules;if(!C.rats.length)return to
    st.innerHTML=`<b style="color:var(--ink);font-size:16px">${ok} von ${rats.length} Verbindungen verlegt${nv?`, ${nv} Vias`:''}.</b>${stop?' Abgebrochen.':''} DRC: ${D?`<span style="color:var(--err)">${D} Fehler</span>`:'keine Fehler'}.${fail.length?`<br>Nicht geschafft: ${fail.slice(0,8).map(esc).join(' · ')}${fail.length>8?' …':''}<br>Tipp: Bauteile etwas auseinanderrücken oder feineres Raster wählen und erneut starten. Rückgängig nimmt alles zurück.`:''}`;
    go.remove();md.querySelector('#ar_x').textContent='Schließen';md.querySelector('#ar_x').onclick=()=>close(1);};});}
 /* ================= GEHÄUSE-EXPORT (DXF, SVG, OpenSCAD, Bauteilliste) ================= */
-function compHeight(p){const k=fpKey(p),a=k.split('/')[0].split('-'),nm=String(k).startsWith('U:')?'U':a[0];
+function compHeight(p){if(p.t==='MOD'&&(!p.fp||p.fp==='MOD'))return 15;const k=fpKey(p),a=k.split('/')[0].split('-'),nm=String(k).startsWith('U:')?'U':a[0];
  if(nm==='RADIAL'){const D=+a[2];return ({5:11,6.3:11.5,8:12,10:16})[D]||Math.round(D*1.6);}
  return ({AXIAL:3,CDISC:6,LED:9,TO92:5,TO220:16,DIP:4.5,SOIC:1.8,HDR:8.5,HDR2:8.5,TERM:10,T35:8.5,JST:6,XH:7,R0603:0.5,R0805:0.6,R1206:0.7,SOD123:1.2,SMA:2.3,SOT23:1.1,SOT235:1.1,SOT236:1.1,SOT223:1.8,TSSOP:1.2,CPSMD:5.8,TACT6:5,HC49:4,POT:5,BUZ12:9.5,U:6})[nm]||5;}
 const isConnFp=p=>{const k=fpKey(p),nm=k.split('/')[0].split('-')[0];return /^(HDR|HDR2|TERM|T35|JST|XH)$/.test(nm)||p.t==='CONN'||/usb|buchse|jack|klemme/i.test((P.fplib[k.slice(2)]||{}).name||'');};
