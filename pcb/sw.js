@@ -1,5 +1,5 @@
-// PCB-Werkstatt Service Worker – Version 202612091626
-const CACHE='pcbw-202612091626';
+// PCB-Werkstatt Service Worker – Version 202612091701
+const CACHE='pcbw-202612091701';
 const SHELL=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)));});
 self.addEventListener('message',e=>{if(e.data==='skip')self.skipWaiting();});
