@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.__STANDALONE=true;window.__VERSION="202612100822";</script>
+<script>window.__STANDALONE=true;window.__VERSION="202612101116";window.__VER=202612101116;</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -1421,8 +1421,9 @@ function modal(html,onReady){const mb=$('#mb'),old=$('#md'),md=old.cloneNode(fal
 function promptDlg(title,label,val){return modal(`<h3>${esc(title)}</h3><form id="pf"><div class="f" style="grid-template-columns:1fr"><label for="pin">${esc(label)}</label><input id="pin" type="text" autocomplete="off" spellcheck="false" value="${esc(val||'')}"></div><div class="br"><button type="button" class="btn" id="pc">Abbrechen</button><button class="btn pri">OK</button></div></form>`,(md,close)=>{const i=md.querySelector('#pin');setTimeout(()=>{i.focus();i.select();},30);md.querySelector('#pc').onclick=()=>close(null);md.querySelector('#pf').onsubmit=e=>{e.preventDefault();close(i.value.trim()||null);};});}
 function confirmDlg(title,text,ok,dan){return modal(`<h3>${esc(title)}</h3><p class="note" style="font-size:15px">${esc(text)}</p><div class="br"><button class="btn" id="cc">Abbrechen</button><button class="btn ${dan?'dan':'pri'}" id="co">${esc(ok)}</button></div>`,(md,close)=>{md.querySelector('#cc').onclick=()=>close(false);md.querySelector('#co').onclick=()=>close(true);setTimeout(()=>md.querySelector('#co').focus(),30);});}
 function projDlg(){const list=[...IDX.list].sort((a,b)=>(b.upd||0)-(a.upd||0));const when=t=>t?new Date(t).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):'';
- modal(`<h3>Projekte</h3><p class="note" style="margin:-6px 0 12px">${CLOUD?'Gespeichert in deinem Konto – auf allen Geräten verfügbar.':'Gespeichert auf diesem Gerät.'} Für eine Sicherung: Export → Projektdatei.</p><ul class="pl">${list.map(e=>`<li class="${e.id===P.id?'cur':''}"><button class="o" data-o="${e.id}"><b>${esc(e.name)}</b><small>${esc(when(e.upd))}</small></button><button class="ib" data-r="${e.id}" aria-label="Umbenennen" title="Umbenennen"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button class="ib" data-c="${e.id}" aria-label="Duplizieren" title="Duplizieren">${ic('dup')}</button><button class="ib" data-d="${e.id}" aria-label="Löschen" title="Löschen" style="color:var(--err)">${ic('del')}</button></li>`).join('')}</ul>
+ modal(`<h3>Projekte</h3><p class="note" style="margin:-6px 0 12px">${CLOUD?'Gespeichert in deinem Konto – auf allen Geräten verfügbar.':'Gespeichert auf diesem Gerät.'} Für eine Sicherung: Export → Projektdatei.${window.__VER?`<br>App-Version ${String(window.__VER).replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/,'$3.$2.$1 $4:$5')} · <a href="#" id="pupd">Nach Updates suchen</a>`:''}</p><ul class="pl">${list.map(e=>`<li class="${e.id===P.id?'cur':''}"><button class="o" data-o="${e.id}"><b>${esc(e.name)}</b><small>${esc(when(e.upd))}</small></button><button class="ib" data-r="${e.id}" aria-label="Umbenennen" title="Umbenennen"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button class="ib" data-c="${e.id}" aria-label="Duplizieren" title="Duplizieren">${ic('dup')}</button><button class="ib" data-d="${e.id}" aria-label="Löschen" title="Löschen" style="color:var(--err)">${ic('del')}</button></li>`).join('')}</ul>
  <div class="br" style="justify-content:space-between"><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="pimp">${ic('up')}Importieren</button><button class="btn" id="pdemo">Beispiel laden</button>${TPLS.length?`<select class="inp" id="ptpl" style="width:auto;height:42px"><option value="">Vorlage öffnen …</option>${TPLS.map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join('')}</select>`:''}</span><button class="btn pri" id="pnew">Neues Projekt</button></div>`,(md,close)=>{
+  const pu=md.querySelector('#pupd');if(pu)pu.onclick=e=>{e.preventDefault();if(window.checkUpdate)checkUpdate(true).then(n=>{if(n)close(1);});};
   md.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{saveNow();const pj=loadProj(b.dataset.o);if(pj){openProj(pj);close(1);}else toast('Projekt nicht gefunden');});
   md.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{const id=b.dataset.r,e=IDX.list.find(q=>q.id===id);close(1);const n=await promptDlg('Umbenennen','Neuer Projektname',e.name);if(!n)return projDlg();if(id===P.id){P.name=n;changed();}else{const pj=loadProj(id);if(pj){pj.name=n;pj.upd=Date.now();LS.set('pcbw.p.'+id,pj);MEM.set(id,pj);e.name=n;e.upd=pj.upd;LS.set('pcbw.idx',IDX);if(CLOUD)CLOUD.col.doc(id).set({name:n,upd:pj.upd,json:JSON.stringify(pj)}).catch(()=>{});}}projDlg();});
   md.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{saveNow();const pj=loadProj(b.dataset.c);if(!pj)return;pj.id=uid();pj.name+=' (Kopie)';delete pj.demo;close(1);openProj(pj);saveNow();toast('Kopie angelegt');});
@@ -1826,9 +1827,20 @@ window.addEventListener('hashchange',()=>{const v=Object.keys(VIEWS).find(k=>VIE
 renderLib();renderLayers();updTools();
 {const v=Object.keys(VIEWS).find(k=>VIEWS[k]===location.hash.slice(1));go(v||'sch');}
 CU('downloads').then(d=>{DL=d;if(ST.v==='export')renderExport();});initCloud();
-if(window.__STANDALONE&&'serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').then(reg=>{const offer=w=>{const b=document.createElement('div');b.className='upd';b.innerHTML='<span>Neue Version verfügbar</span><button class="btn pri">App aktualisieren</button>';document.body.appendChild(b);b.querySelector('button').onclick=()=>{w.postMessage('skip');};};
- if(reg.waiting&&navigator.serviceWorker.controller)offer(reg.waiting);reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)offer(w);});});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{});});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl){rl=true;location.reload();}});}).catch(()=>{});}
+if(window.__STANDALONE&&'serviceWorker' in navigator){
+ // Update-Erkennung: Service-Worker-Ereignisse UND version.json vom Server – iOS meldet Updates nicht immer zuverlässig
+ let REG=null,shown=false;
+ const banner=fn=>{if(shown)return;shown=true;const b=document.createElement('div');b.className='upd';b.innerHTML='<span>Neue Version verfügbar</span><button class="btn pri">App aktualisieren</button>';document.body.appendChild(b);b.querySelector('button').onclick=()=>{b.querySelector('button').textContent='Wird geladen …';fn();};};
+ const hard=async()=>{try{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('pcbw-')&&k!=='pcbw-fonts').map(k=>caches.delete(k)));const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));}catch(e){}location.replace(location.pathname+'?u='+Date.now());};
+ const apply=async()=>{if(REG&&REG.waiting){REG.waiting.postMessage('skip');setTimeout(hard,4000);return;}try{if(REG)await REG.update();}catch(e){}setTimeout(()=>{if(REG&&REG.waiting){REG.waiting.postMessage('skip');setTimeout(hard,3000);}else hard();},2500);};
+ const offer=()=>banner(apply);
+ window.checkUpdate=async manual=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(+j.v>+(window.__VER||0)){offer();if(manual)toast('Neue Version gefunden');return true;}if(manual)toast('Du hast schon die neueste Version');}catch(e){if(manual)toast('Keine Verbindung – Prüfung nicht möglich');}return false;};
+ navigator.serviceWorker.register('sw.js').then(reg=>{REG=reg;if(reg.waiting&&navigator.serviceWorker.controller)offer();
+  const watch=w=>{if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)offer();});};watch(reg.installing);
+  reg.addEventListener('updatefound',()=>watch(reg.installing));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){reg.update().catch(()=>{});checkUpdate(false);}});
+  let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl){rl=true;location.reload();}});}).catch(()=>{});
+ setTimeout(()=>checkUpdate(false),2500);setInterval(()=>checkUpdate(false),20*60000);}
 }
 </script>
 </body></html>
