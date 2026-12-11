@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.__STANDALONE=true;window.__VERSION="202612110839";window.__VER=202612110839;</script>
+<script>window.__STANDALONE=true;window.__VERSION="202612110846";window.__VER=202612110846;</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -1811,6 +1811,7 @@ function v3Init(){if(V3.ok!==null)return V3.ok;V3.ok=false;
  const fs=`precision highp float;varying vec3 vN;varying vec4 vC;varying vec2 vT;varying vec3 vW;uniform sampler2D uTex;uniform int uMode;uniform vec3 uEye;uniform float uA;uniform float uUp;
  void main(){vec4 base=vC;float metal=vC.a;
   if(uMode==2){float a=texture2D(uTex,vT).a*uA;gl_FragColor=vec4(0.0,0.0,0.0,a);return;}
+  if(uMode==3){float a=texture2D(uTex,vT).a;if(a<0.02)discard;gl_FragColor=vec4(vC.rgb*0.92,a*0.92);return;}
   if(uMode==1){vec4 t=texture2D(uTex,vT);if(t.a<0.5)discard;base=vec4(t.rgb,1.0);vec3 c=base.rgb;
    bool tin=c.r>0.62&&c.r<0.9&&abs(c.r-c.g)<0.06&&abs(c.g-c.b)<0.08;bool au=c.r>0.7&&c.g>0.52&&c.b<0.5&&c.r-c.b>0.3;metal=(tin||au)?0.85:0.35;}
   vec3 V=normalize(uEye-vW);vec3 n=normalize(vN);if(dot(n,V)<0.0)n=-n;
@@ -1820,7 +1821,11 @@ function v3Init(){if(V3.ok!==null)return V3.ok;V3.ok=false;
   float sh=mix(28.0,110.0,metal),ks=mix(0.10,0.95,metal);
   float s1=pow(max(dot(n,normalize(L1+V)),0.0),sh)*ks,s2=pow(max(dot(n,normalize(L2+V)),0.0),sh*0.6)*ks*0.35;
   col+=vec3(s1+s2)*mix(vec3(1.0),base.rgb*1.2+0.2,metal*0.5);
-  float f=pow(1.0-max(dot(n,V),0.0),4.0)*0.12;col+=vec3(f);
+  vec3 Rf=reflect(-V,n);float ry=Rf.y*uUp;vec3 env=mix(vec3(0.30,0.31,0.33),vec3(1.05,1.05,1.02),smoothstep(-0.2,0.8,ry));env=mix(env,vec3(0.55,0.56,0.58),0.35*(1.0-abs(ry)));
+  col=mix(col,base.rgb*env*0.9+env*0.18+vec3(s1+s2)*0.6,metal*0.7);
+  float f=pow(1.0-max(dot(n,V),0.0),4.0)*0.10;col+=vec3(f)*(0.5+metal);
+  if(uMode==0){float hg=abs(vW.y)-0.8;col*=0.66+0.34*smoothstep(0.0,1.4,hg);float nz=fract(sin(dot(floor(vW.xz*55.0+vW.y*13.0),vec2(12.9898,78.233)))*43758.5453);col*=1.0+(nz-0.5)*0.03*(1.0-metal);}
+  col=col/(1.0+col*0.12)*1.08;
   gl_FragColor=vec4(col,1.0);}`;
  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)){console.warn(gl.getShaderInfoLog(o));return null;}return o;};
  const a=sh(gl.VERTEX_SHADER,vs),b=sh(gl.FRAGMENT_SHADER,fs);if(!a||!b){cv.remove();return false;}
@@ -1860,28 +1865,48 @@ function v3BoardCanvas(side){const bw=P.pcb.w,bh=P.pcb.h,s=Math.min(16,4096/Math
 /* Geometrie-Sammler: Dreiecke mit Normale, Farbe (Alpha = metallisch) und UV */
 function v3Mesh(){const a=[];const cx=P.pcb.w/2,cy=P.pcb.h/2;
  const W=(bx,by,z,bot)=>[bx-cx,bot?-V3T-z:V3T+z,by-cy];
- const tri=(p,q,r,c,m,uv)=>{const ux=q[0]-p[0],uy=q[1]-p[1],uz=q[2]-p[2],vx=r[0]-p[0],vy=r[1]-p[1],vz=r[2]-p[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
-  const P3=[p,q,r];for(let i=0;i<3;i++){const v=P3[i],t=uv?uv[i]:[0,0];a.push(v[0],v[1],v[2],nx,ny,nz,c[0],c[1],c[2],m||0,t[0],t[1]);}};
+ const nX=(rec,nx,ny)=>{const o=xf(rec,0,0),q=xf(rec,nx,ny);return [q[0]-o[0],q[1]-o[1]];};
+ const pv=(p,n,c,m,t)=>a.push(p[0],p[1],p[2],n[0],n[1],n[2],c[0],c[1],c[2],m||0,t?t[0]:0,t?t[1]:0);
+ const tri=(p,q,r,c,m,uv)=>{const ux=q[0]-p[0],uy=q[1]-p[1],uz=q[2]-p[2],vx=r[0]-p[0],vy=r[1]-p[1],vz=r[2]-p[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;const n=[nx/l,ny/l,nz/l];
+  pv(p,n,c,m,uv&&uv[0]);pv(q,n,c,m,uv&&uv[1]);pv(r,n,c,m,uv&&uv[2]);};
  const quad=(p,q,r,s,c,m)=>{tri(p,q,r,c,m);tri(p,r,s,c,m);};
- return {a,W,tri,quad,
-  // Quader in Bauteil-Koordinaten (x0..x1, y0..y1) von Höhe z0 bis z1
+ const triN=(A,B,C,c,m)=>{pv(A.P,A.N,c,m);pv(B.P,B.N,c,m);pv(C.P,C.N,c,m);};
+ const quadN=(A,B,C,D,c,m)=>{triN(A,B,C,c,m);triN(A,C,D,c,m);};
+ const M={a,W,tri,quad,
   box(rec,x0,y0,x1,y1,z0,z1,c,m,noBottom){const bot=rec.side==='B',pts=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(([u,v])=>xf(rec,u,v));
    const L=pts.map(q=>W(q[0],q[1],z0,bot)),U=pts.map(q=>W(q[0],q[1],z1,bot));quad(U[0],U[1],U[2],U[3],c,m);if(!noBottom&&z0>0.02)quad(L[3],L[2],L[1],L[0],c,m);
    for(let i=0;i<4;i++){const j=(i+1)%4;quad(L[i],L[j],U[j],U[i],c,m);}},
-  // stehender Zylinder um (x,y)
-  cyl(rec,x,y,r,z0,z1,c,m,n=28,colAt,cap){c=c||cap||[0.5,0.5,0.5];const bot=rec.side==='B',R=[];for(let i=0;i<=n;i++){const t=i/n*Math.PI*2;R.push(xf(rec,x+r*Math.cos(t),y+r*Math.sin(t)));}
-   const ctr=xf(rec,x,y),cT=W(ctr[0],ctr[1],z1,bot),cB=W(ctr[0],ctr[1],z0,bot);
-   for(let i=0;i<n;i++){const t=(i+0.5)/n*Math.PI*2,cc=colAt?colAt(t):c,p=R[i],q=R[i+1];const a1=W(p[0],p[1],z0,bot),b1=W(q[0],q[1],z0,bot),a2=W(p[0],p[1],z1,bot),b2=W(q[0],q[1],z1,bot);
-    // weiche Normale am Mantel
-    const nA=[a1[0]-cB[0],0,a1[2]-cB[2]],nB=[b1[0]-cB[0],0,b1[2]-cB[2]];const lA=Math.hypot(nA[0],nA[2])||1,lB=Math.hypot(nB[0],nB[2])||1;
-    const push=(v,nn)=>a.push(v[0],v[1],v[2],nn[0],0,nn[2],cc[0],cc[1],cc[2],m||0,0,0);const NA=[nA[0]/lA,0,nA[2]/lA],NB=[nB[0]/lB,0,nB[2]/lB];
-    push(a1,NA);push(b1,NB);push(b2,NB);push(a1,NA);push(b2,NB);push(a2,NA);
-    tri(cT,a2,b2,cap||c,m);if(z0>0.02)tri(cB,b1,a1,c,m);}},
-  // liegender Zylinder entlang der Bauteil-x-Achse
-  hcyl(rec,x0,x1,y,zc,r,c,m,n=20){const bot=rec.side==='B',ring=x=>{const o=[];for(let i=0;i<=n;i++){const t=i/n*Math.PI*2,q=xf(rec,x,y+r*Math.cos(t));o.push(W(q[0],q[1],zc+r*Math.sin(t),bot));}return o;};
-   const A=ring(x0),B=ring(x1);for(let i=0;i<n;i++)quad(A[i],A[i+1],B[i+1],B[i],c,m);const ca=xf(rec,x0,y),cb=xf(rec,x1,y),CA=W(ca[0],ca[1],zc,bot),CB=W(cb[0],cb[1],zc,bot);for(let i=0;i<n;i++){tri(CA,A[i+1],A[i],c,m);tri(CB,B[i],B[i+1],c,m);}},
-  // flache Fläche auf der Platine (für Schatten), Rechteck in Platinen-Koordinaten
-  flat(x0,y0,x1,y1,z,bot){const p=[W(x0,y0,z,bot),W(x1,y0,z,bot),W(x1,y1,z,bot),W(x0,y1,z,bot)];tri(p[0],p[1],p[2],[0,0,0],0,[[0,0],[1,0],[1,1]]);tri(p[0],p[2],p[3],[0,0,0],0,[[0,0],[1,1],[0,1]]);}};}
+  // Quader mit runden Ecken (rc) und runder Oberkante (rt), weich schattiert
+  rbox(rec,x0,y0,x1,y1,z0,z1,c,m,rc=0.2,rt=0.15,o={}){const bot=rec.side==='B',sg=bot?-1:1,cx0=(x0+x1)/2,cy0=(y0+y1)/2,hx=Math.abs(x1-x0)/2,hy=Math.abs(y1-y0)/2,sm=Math.min(hx,hy),K=o.K||(sm<0.9?1:sm<2.5?2:3),nc=o.nc||(sm<0.9?1:sm<2.5?2:4);
+   rt=Math.max(0,Math.min(rt,(z1-z0)*0.5,hx*0.9,hy*0.9));rc=Math.min(Math.max(rc,rt,0.001),hx,hy);const rb=Math.min(o.rb||0,(z1-z0)*0.3,hx*0.9,hy*0.9);
+   const ring=d=>{const r=Math.max(rc-d,0.0005),ax=Math.max(0,hx-d-r),ay=Math.max(0,hy-d-r),out=[];for(const [px,py,a0] of [[ax,ay,0],[-ax,ay,Math.PI/2],[-ax,-ay,Math.PI],[ax,-ay,Math.PI*1.5]])for(let i=0;i<=nc;i++){const t=a0+i/nc*Math.PI/2,nx=Math.cos(t),ny=Math.sin(t);out.push([cx0+px+r*nx,cy0+py+r*ny,nx,ny]);}return out;};
+   const lv=[];if(rb>0){for(let j=0;j<=K;j++){const th=-Math.PI/2+j/K*Math.PI/2;lv.push([z0+rb+rb*Math.sin(th),rb-rb*Math.cos(th),th]);}}else lv.push([z0,0,0]);
+   lv.push([z1-rt,0,0]);for(let j=1;j<=K;j++){const th=j/K*Math.PI/2;lv.push([z1-rt+rt*Math.sin(th),rt-rt*Math.cos(th),th]);}
+   const R=lv.map(([z,d,th])=>ring(d).map(q=>{const w=xf(rec,q[0],q[1]),n=nX(rec,q[2],q[3]),ct=Math.cos(th),st=Math.sin(th);return {P:W(w[0],w[1],z,bot),N:[n[0]*ct,sg*st,n[1]*ct]};}));
+   for(let l=0;l<R.length-1;l++){const A=R[l],B=R[l+1];for(let i=0;i<A.length;i++){const j=(i+1)%A.length;quadN(A[i],A[j],B[j],B[i],o.side||c,m);}}
+   const ct=xf(rec,cx0,cy0),T=R[R.length-1],up=[0,sg,0],C={P:W(ct[0],ct[1],z1,bot),N:up};for(let i=0;i<T.length;i++){const j=(i+1)%T.length;triN(C,{P:T[i].P,N:up},{P:T[j].P,N:up},o.top||c,m);}
+   if(z0>0.02&&!o.noBottom){const Bt=R[0],dn=[0,-sg,0],C2={P:W(ct[0],ct[1],z0,bot),N:dn};for(let i=0;i<Bt.length;i++){const j=(i+1)%Bt.length;triN(C2,{P:Bt[j].P,N:dn},{P:Bt[i].P,N:dn},c,m);}}},
+  // Drehkörper aus einem Profil [[r,z],...] von unten nach oben
+  lathe(rec,x,y,prof,c,m,n=36,colAt){const bot=rec.side==='B',sg=bot?-1:1,S=[];for(let i=0;i<prof.length-1;i++){const dr=prof[i+1][0]-prof[i][0],dz=prof[i+1][1]-prof[i][1],l=Math.hypot(dr,dz)||1;S.push([dz/l,-dr/l]);}
+   const cs=[];for(let i=0;i<=n;i++){const t=i/n*Math.PI*2;cs.push([Math.cos(t),Math.sin(t),t]);}
+   for(let i=0;i<S.length;i++){const s=S[i],nA=i>0&&S[i-1][0]*s[0]+S[i-1][1]*s[1]>0.8?[(S[i-1][0]+s[0])/2,(S[i-1][1]+s[1])/2]:s,nB=i<S.length-1&&S[i+1][0]*s[0]+S[i+1][1]*s[1]>0.8?[(S[i+1][0]+s[0])/2,(S[i+1][1]+s[1])/2]:s;
+    const pA=prof[i],pB=prof[i+1];if(pA[0]<1e-4&&pB[0]<1e-4)continue;
+    for(let k=0;k<n;k++){const c1=cs[k],c2=cs[k+1],col=colAt?colAt((c1[2]+c2[2])/2):c;
+     const V=(p,nn,cc)=>{const w=xf(rec,x+p[0]*cc[0],y+p[0]*cc[1]),nw=nX(rec,nn[0]*cc[0],nn[0]*cc[1]);return {P:W(w[0],w[1],p[1],bot),N:[nw[0],sg*nn[1],nw[1]]};};
+     quadN(V(pA,nA,c1),V(pA,nA,c2),V(pB,nB,c2),V(pB,nB,c1),col,m);}}},
+  // Profil (x,z) entlang der Bauteil-y-Achse extrudiert
+  extrude(rec,prof,y0,y1,c,m,capCol){const bot=rec.side==='B',sg=bot?-1:1,n=prof.length;
+   const V=(x,y,z)=>{const w=xf(rec,x,y);return W(w[0],w[1],z,bot);};
+   for(let i=0;i<n;i++){const p=prof[i],q=prof[(i+1)%n];const dx=q[0]-p[0],dz=q[1]-p[1],l=Math.hypot(dx,dz)||1,nl=[dz/l,-dx/l],nw=nX(rec,nl[0],0),N=[nw[0],sg*nl[1],nw[1]];
+    const A={P:V(p[0],y0,p[1]),N},B={P:V(q[0],y0,q[1]),N},C={P:V(q[0],y1,q[1]),N},D={P:V(p[0],y1,p[1]),N};quadN(A,B,C,D,c,m);}
+   const tris=earcut2(prof);for(const [ys,s] of [[y0,-1],[y1,1]]){const nw=nX(rec,0,s),N=[nw[0],0,nw[1]];for(const t of tris)triN({P:V(prof[t[0]][0],ys,prof[t[0]][1]),N},{P:V(prof[t[1]][0],ys,prof[t[1]][1]),N},{P:V(prof[t[2]][0],ys,prof[t[2]][1]),N},capCol||c,m);}},
+  hcyl(rec,x0,x1,y,zc,r,c,m,n=20){const bot=rec.side==='B',sg=bot?-1:1,ring=x=>{const o=[];for(let i=0;i<=n;i++){const t=i/n*Math.PI*2,q=xf(rec,x,y+r*Math.cos(t)),nn=nX(rec,0,Math.cos(t));o.push({P:W(q[0],q[1],zc+r*Math.sin(t),bot),N:[nn[0],sg*Math.sin(t),nn[1]]});}return o;};
+   const A=ring(x0),Bq=ring(x1);for(let i=0;i<n;i++)quadN(A[i],A[i+1],Bq[i+1],Bq[i],c,m);const ca=xf(rec,x0,y),cb=xf(rec,x1,y),CA=W(ca[0],ca[1],zc,bot),CB=W(cb[0],cb[1],zc,bot);for(let i=0;i<n;i++){tri(CA,A[i+1].P,A[i].P,c,m);tri(CB,Bq[i].P,Bq[i+1].P,c,m);}},
+  flat(x0,y0,x1,y1,z,bot){const p=[W(x0,y0,z,bot),W(x1,y0,z,bot),W(x1,y1,z,bot),W(x0,y1,z,bot)];tri(p[0],p[1],p[2],[0,0,0],0,[[0,0],[1,0],[1,1]]);tri(p[0],p[2],p[3],[0,0,0],0,[[0,0],[1,1],[0,1]]);},
+  // Beschriftung (Textur-Atlas) als flaches Viereck auf Höhe z
+  decal(rec,cx,cy,w,h,z,uv,c){const bot=rec.side==='B',P4=[[cx-w/2,cy-h/2],[cx+w/2,cy-h/2],[cx+w/2,cy+h/2],[cx-w/2,cy+h/2]].map(([u,v])=>{const q=xf(rec,u,v);return W(q[0],q[1],z,bot);});
+   const [u0,v0,u1,v1]=uv,T=bot?[[u1,v0],[u0,v0],[u0,v1],[u1,v1]]:[[u0,v0],[u1,v0],[u1,v1],[u0,v1]];tri(P4[0],P4[1],P4[2],c,0,[T[0],T[1],T[2]]);tri(P4[0],P4[2],P4[3],c,0,[T[0],T[2],T[3]]);}};
+ return M;}
 
 /* Platinenkörper: Ober-/Unterseite (texturiert), Kanten, Lochwände */
 function v3Board(){const top=v3Mesh(),bot=v3Mesh(),edge=v3Mesh(),bw=P.pcb.w,bh=P.pcb.h,poly=boardPoly(P),n=poly.length/2;let mx=0,my=0;for(let i=0;i<n;i++){mx+=poly[2*i];my+=poly[2*i+1];}mx/=n;my/=n;
@@ -1897,86 +1922,120 @@ function v3Board(){const top=v3Mesh(),bot=v3Mesh(),edge=v3Mesh(),bw=P.pcb.w,bh=P
  if(!P.pcb.rules.tent)for(const v of P.pcb.vias)wall(v.x,v.y,v.h/2,C3.tin,0.8);
  return {top,bot,edge};}
 
+/* einfache Ohrenschneide-Triangulierung für Profile */
+function earcut2(p){const n=p.length,idx=[...Array(n).keys()],out=[];let area=0;for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n];area+=a[0]*b[1]-b[0]*a[1];}const s=area>0?1:-1;
+ const inside=(a,b,c,q)=>{const d=(u,v,w)=>(v[0]-u[0])*(w[1]-u[1])-(v[1]-u[1])*(w[0]-u[0]);const d1=d(a,b,q)*s,d2=d(b,c,q)*s,d3=d(c,a,q)*s;return d1>0&&d2>0&&d3>0;};
+ let guard=0;while(idx.length>3&&guard++<500){let cut=false;for(let i=0;i<idx.length;i++){const i0=idx[(i+idx.length-1)%idx.length],i1=idx[i],i2=idx[(i+1)%idx.length],a=p[i0],b=p[i1],c=p[i2];
+  if(((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))*s<=0)continue;if(idx.some(j=>j!==i0&&j!==i1&&j!==i2&&inside(a,b,c,p[j])))continue;out.push([i0,i1,i2]);idx.splice(i,1);cut=true;break;}if(!cut)break;}
+ if(idx.length===3)out.push([idx[0],idx[1],idx[2]]);return out;}
+
+/* Text-Atlas für Bauteilaufdrucke */
+function v3Atlas(){const c=document.createElement('canvas');c.width=2048;c.height=1024;const x=c.getContext('2d');x.fillStyle='#fff';x.textBaseline='middle';x.textAlign='center';
+ const A={c,map:new Map(),cx:0,cy:0,rh:72};A.get=(t,bold)=>{const k=(bold?'b':'')+t;if(A.map.has(k))return A.map.get(k);x.font=`${bold?700:600} 56px "IBM Plex Mono","IBM Plex Sans",monospace`;const w=Math.ceil(x.measureText(t).width)+16;
+  if(A.cx+w>c.width){A.cx=0;A.cy+=A.rh;}if(A.cy+A.rh>c.height)return null;x.fillText(t,A.cx+w/2,A.cy+A.rh/2+2);const r={uv:[A.cx/c.width,A.cy/c.height,(A.cx+w)/c.width,(A.cy+A.rh)/c.height],ar:w/A.rh};A.cx+=w;A.map.set(k,r);return r;};return A;}
+function smdCode(v){const o=parseVal(v);if(!(o>0))return '';if(o<10)return String(o).replace('.','R').slice(0,3);const e=Math.floor(Math.log10(o))-1,d=Math.round(o/Math.pow(10,e));return String(d).slice(0,2)+String(e);}
+
 /* Bauteilmodelle */
-function v3Part(M,S,p,rec){const f=fpOf(p);if(!f)return;const k=f.name,key=fpKey(p),a=key.split('/')[0].split('-'),H=compHeight(p),pads=f.pads||[],bot=rec.side==='B';
+function v3Part(M,S,Lb,AT,p,rec){const f=fpOf(p);if(!f)return;const key=fpKey(p),a=key.split('/')[0].split('-'),H=compHeight(p),pads=f.pads||[],bot=rec.side==='B';
+ const R=(x0,y0,x1,y1,z0,z1,c,m,rc,rt,o)=>M.rbox(rec,Math.min(x0,x1),Math.min(y0,y1),Math.max(x0,x1),Math.max(y0,y1),z0,z1,c,m,rc,rt,o);
  const B=(x0,y0,x1,y1,z0,z1,c,m)=>M.box(rec,Math.min(x0,x1),Math.min(y0,y1),Math.max(x0,x1),Math.max(y0,y1),z0,z1,c,m);
- const smdPads=(h=0.12,s=0.7)=>{for(const q of pads)if(!q.d)B(q.x-q.w*s/2,q.y-q.h*s/2,q.x+q.w*s/2,q.y+q.h*s/2,0,h,C3.tin,0.9);};
- const pins=()=>{for(const q of pads)if(q.d){B(q.x-0.35,q.y-0.35,q.x+0.35,q.y+0.35,-1.8-V3T*2,0.4,C3.tin,0.9);}};
+ const label=(t,cx,cy,maxW,maxH,z,col,rot,bold)=>{if(!t)return;const r=AT.get(String(t),bold);if(!r)return;let w=maxW,h=w/r.ar;if(h>maxH){h=maxH;w=h*r.ar;}if(rot)Lb.decal({...rec,r:((rec.r||0)+90)%360},bot?-cy:cy,bot?cx:-cx,w,h,z+0.01,r.uv,col);else Lb.decal(rec,cx,cy,w,h,z+0.01,r.uv,col);};
+ const solder=q=>{const w=q.w*0.72,h=q.h*0.72;B(q.x-w/2,q.y-h/2,q.x+w/2,q.y+h/2,0,0.06,C3.tin,0.95);};
+ const pins=()=>{for(const q of pads)if(q.d){M.lathe(rec,q.x,q.y,[[0,-V3T*2-1.1],[0.26,-V3T*2-1.05],[0.3,-V3T*2-0.75],[q.d*0.5+0.12,-V3T*2-0.22],[q.d*0.5+0.42,-V3T*2-0.01],[0,-V3T*2-0.01]],C3.tin,0.95,14);}};
  const shadow=(x0,y0,x1,y1,g)=>{const c=[xf(rec,x0,y0),xf(rec,x1,y1)];const X0=Math.min(c[0][0],c[1][0])-g,X1=Math.max(c[0][0],c[1][0])+g,Y0=Math.min(c[0][1],c[1][1])-g,Y1=Math.max(c[0][1],c[1][1])+g;const ex=(X1-X0)*0.36,ey=(Y1-Y0)*0.36;S.flat(X0-ex,Y0-ey,X1+ex,Y1+ey,0.012,bot);};
- const bb=f.bb||[-1,-1,1,1];
- const col=v=>{const s=String(v||'').toLowerCase();return hex3(LEDC[s]||'#ff3b30');};
- const kind=String(key).startsWith('U:')?'U':a[0];
- if(/^R(0603|0805|1206|1812)$/.test(kind)||kind==='SOD123'&&false){const q1=pads[0],d=Math.abs(q1.x),len=2*d+q1.w*0.12,wd=q1.h*0.92,e=len*0.2,h=Math.max(0.45,H*0.85);
-  const body=p.t==='R'?C3.blk2:p.t==='C'||p.t==='CP'?C3.cer:p.t==='FUSE'?[0.62,0.66,0.22]:p.t==='L'?[0.22,0.22,0.24]:p.t==='LED'?C3.wht:[0.3,0.3,0.32];
-  B(-len/2+e,-wd/2,len/2-e,wd/2,0.05,h,body,p.t==='R'?0.2:0.1);B(-len/2,-wd/2,-len/2+e,wd/2,0,h,C3.tin,0.9);B(len/2-e,-wd/2,len/2,wd/2,0,h,C3.tin,0.9);
-  if(p.t==='LED')B(-len/2+e,-wd/2*0.9,len/2-e,wd/2*0.9,h,h+0.12,col(p.val),0.5);
-  if(p.t==='R')B(-len/2+e,-wd/2,len/2-e,wd/2,h,h+0.01,[0.12,0.12,0.12],0.15);
-  shadow(-len/2,-wd/2,len/2,wd/2,0.25);return;}
- if(kind==='SMA'||kind==='SOD123'){const sma=kind==='SMA',hl=sma?2.15:1.35,hw=sma?1.3:0.8,h=sma?2.1:1.1,le=pads[0]?Math.abs(pads[0].x)+pads[0].w*0.35:hl+0.4;
-  B(-hl,-hw,hl,hw,0.05,h,C3.blk,0.25);B(-hl+0.35,-hw-0.002,-hl+0.85,hw+0.002,h-0.02,h+0.012,[0.72,0.72,0.72],0.3);
-  for(const s of [-1,1]){B(s*hl,-hw*0.55,s*le,hw*0.55,0,0.28,C3.tin,0.9);}shadow(-hl,-hw,hl,hw,0.3);return;}
- if(kind==='SOT23'||kind==='SOT235'||kind==='SOT236'){const v=kind==='SOT23',hx=v?1.45:0.8,hy=v?0.65:1.45,h=1.0;B(-hx,-hy,hx,hy,0.1,h,C3.blk,0.25);
-  for(const q of pads){if(v){const s=Math.sign(q.y);B(q.x-0.2,s*hy,q.x+0.2,q.y+s*0.25,0,0.22,C3.tin,0.9);}else{const s=Math.sign(q.x);B(s*hx,q.y-0.2,q.x+s*0.25,q.y+0.2,0,0.22,C3.tin,0.9);}}
-  B(v?-hx+0.3:-hx+0.25,v?hy-0.55:-hy+0.25,v?-hx+0.6:-hx+0.55,v?hy-0.25:-hy+0.55,h,h+0.006,[0.3,0.3,0.32],0.2);shadow(-hx,-hy,hx,hy,0.3);return;}
- if(kind==='SOIC'||kind==='TSSOP'||kind==='SOP'||kind==='SSOP'||kind==='MSOP'){const cols=[...new Set(pads.map(q=>Math.round(q.x*100)/100))];const px=Math.max(...cols.map(Math.abs)),pw=pads[0].w;
-  const hx=px-pw/2-0.15,ys=pads.map(q=>q.y),hy=(Math.max(...ys)-Math.min(...ys))/2+0.55,h=kind==='SOIC'?1.55:1.05;
-  B(-hx,-hy,hx,hy,0.15,h,C3.blk,0.25);for(const q of pads){const s=Math.sign(q.x);B(s*hx,q.y-0.2,s*(hx+0.35),q.y+0.2,0.35,0.6,C3.tin,0.9);B(s*(hx+0.25),q.y-0.2,q.x+s*pw*0.3,q.y+0.2,0,0.25,C3.tin,0.9);}
-  M.cyl(rec,-hx+0.75,-hy+0.75,0.35,h,h+0.008,[0.22,0.22,0.24],0.1,14);shadow(-hx,-hy,hx,hy,0.4);return;}
- if(kind==='TO263'){B(-5.0,-4.4,5.0,2.6,0.05,4.4,C3.blk,0.25);B(-5.2,-6.9,5.2,-4.4,0,1.3,C3.tin,0.9);
-  for(const q of pads){if(q.y<1)continue;B(q.x-0.4,2.6,q.x+0.4,q.y+1.1,0,0.45,C3.tin,0.9);}shadow(-5.2,-6.9,5.2,6.2,0.6);return;}
- if(kind==='SOT223'){B(-3.3,-1.8,3.3,1.8,0.1,1.7,C3.blk,0.25);for(const q of pads)B(q.x-Math.min(1.5,q.w*0.4),Math.sign(q.y)*1.8,q.x+Math.min(1.5,q.w*0.4),q.y,0,0.25,C3.tin,0.9);shadow(-3.3,-3.6,3.3,3.6,0.4);return;}
+ // Gull-Wing-Beinchen als gebogenes Profil
+ const gull=(xa,xb,y,w,zt)=>{const s=Math.sign(xb-xa)||1,t=0.15,x1=xa,x2=xa+s*0.35,x3=xb-s*0.25,x4=xb+s*0.25;const pr=s>0?[[x1,zt],[x2+0.05,zt],[x3+0.05,0.0],[x4,0.0],[x4,t],[x3-0.05,t],[x2-0.05,zt+t],[x1,zt+t]]:[[x1,zt+t],[x2+0.05,zt+t],[x3+0.05,t],[x4,t],[x4,0],[x3-0.05,0],[x2-0.05,zt],[x1,zt]];M.extrude(rec,pr,y-w/2,y+w/2,C3.tin,0.95);};
+ const bb=f.bb||[-1,-1,1,1],kind=String(key).startsWith('U:')?'U':a[0],col=v=>hex3(LEDC[String(v||'').toLowerCase()]||'#ff3b30');
+ if(/^R(0603|0805|1206|1812)$/.test(kind)){const q1=pads[0],d=Math.abs(q1.x),len=2*d+q1.w*0.12,wd=q1.h*0.92,e=len*0.2,h=Math.max(0.45,H*0.85);
+  const body=p.t==='R'?C3.wht:p.t==='C'||p.t==='CP'?C3.cer:p.t==='FUSE'?[0.66,0.70,0.22]:p.t==='L'?[0.22,0.22,0.24]:p.t==='LED'?[0.95,0.95,0.92]:[0.3,0.3,0.32];
+  R(-len/2+e*0.6,-wd/2,len/2-e*0.6,wd/2,0.04,h,body,0.15,0.06,0.05,{top:p.t==='R'?[0.08,0.08,0.09]:body});
+  for(const s of [-1,1])R(s*len/2,-wd/2-0.01,s*(len/2-e),wd/2+0.01,0.02,h+0.01,C3.tin,0.9,0.08,0.08);
+  for(const q of pads)solder(q);
+  if(p.t==='LED'){R(-len/2+e,-wd/2*0.85,len/2-e,wd/2*0.85,h,h+0.18,col(p.val),0.55,0.1,0.08);}
+  if(p.t==='R'&&kind!=='R0603')label(smdCode(p.val),0,0,len-2*e-0.2,wd*0.55,h,[0.92,0.92,0.9]);
+  shadow(-len/2,-wd/2,len/2,wd/2,0.2);return;}
+ if(kind==='SMA'||kind==='SOD123'){const sma=kind==='SMA',hl=sma?2.15:1.35,hw=sma?1.3:0.8,h=sma?2.1:1.1,le=pads[0]?Math.abs(pads[0].x)+pads[0].w*0.3:hl+0.4;
+  R(-hl,-hw,hl,hw,0.05,h,C3.blk,0.2,0.25,0.25);R(-hl+0.3,-hw+0.12,-hl+0.75,hw-0.12,h-0.02,h+0.012,[0.75,0.75,0.75],0.3,0.02,0.01);
+  for(const s of [-1,1]){const pr=s>0?[[hl-0.1,0.9],[hl+0.15,0.9],[hl+0.15,0.0],[le,0],[le,0.15],[hl+0.3,0.15],[hl+0.3,1.05],[hl-0.1,1.05]]:[[-hl+0.1,1.05],[-hl-0.3,1.05],[-hl-0.3,0.15],[-le,0.15],[-le,0],[-hl-0.15,0],[-hl-0.15,0.9],[-hl+0.1,0.9]];M.extrude(rec,pr,-hw*0.55,hw*0.55,C3.tin,0.95);}
+  for(const q of pads)solder(q);label(sma?String(p.val).slice(0,6):'',0.3,0,hl*1.4,hw*0.6,h,[0.8,0.8,0.8]);shadow(-hl,-hw,hl,hw,0.3);return;}
+ if(kind==='SOT23'||kind==='SOT235'||kind==='SOT236'){const v=kind==='SOT23',hx=v?1.45:0.8,hy=v?0.65:1.45,h=1.0;R(-hx,-hy,hx,hy,0.08,h,C3.blk,0.2,0.12,0.12);
+  for(const q of pads){if(v){const s=Math.sign(q.y);B(q.x-0.2,s*hy,q.x+0.2,q.y+s*0.3,0,0.14,C3.tin,0.95);B(q.x-0.2,s*hy-s*0.05,q.x+0.2,s*(hy+0.25),0.14,0.5,C3.tin,0.95);}
+   else{const s=Math.sign(q.x);gull(s*hx,q.x+s*0.05,q.y,0.4,0.42);}solder(q);}
+  M.lathe(rec,v?-hx+0.45:-hx+0.4,v?hy-0.4:-hy+0.4,[[0,h+0.004],[0.18,h+0.004]],[0.28,0.28,0.3],0.1,12);
+  label(v?String(p.val).replace(/\D/g,'').slice(-3)||'':'',0,0,hx*1.4,hy*1.0,h,[0.78,0.78,0.78]);shadow(-hx,-hy,hx,hy,0.3);return;}
+ if(/^(SOIC|TSSOP|SOP|SSOP|MSOP)$/.test(kind)){const cols=[...new Set(pads.map(q=>Math.round(q.x*100)/100))];const px=Math.max(...cols.map(Math.abs)),pw=pads[0].w;
+  const hx=px-pw/2-0.25,ys=pads.map(q=>q.y),hy=(Math.max(...ys)-Math.min(...ys))/2+0.55,h=kind==='SOIC'?1.55:1.05;
+  R(-hx,-hy,hx,hy,0.12,h,C3.blk,0.2,0.15,0.15,{rb:0.12});for(const q of pads){const s=Math.sign(q.x);gull(s*hx,q.x+s*pw*0.15,q.y,0.42,h*0.42);solder(q);}
+  M.lathe(rec,-hx+0.65,-hy+0.65,[[0,h-0.04],[0.32,h-0.04],[0.36,h+0.002]],[0.07,0.07,0.08],0.1,16);
+  label(p.val,0,0.2,hy*1.6,hx*0.6,h,[0.82,0.82,0.8],hy>hx,true);label(p.ref,0,hy*0.62,hy*0.9,hx*0.35,h,[0.6,0.6,0.6],hy>hx);shadow(-hx,-hy,hx,hy,0.4);return;}
+ if(kind==='TO263'){R(-5.0,-4.4,5.0,2.6,0.05,4.4,C3.blk,0.2,0.3,0.4,{rb:0.2});R(-5.2,-6.9,5.2,-3.8,0,1.3,C3.tin,0.9,0.4,0.15);
+  for(const q of pads){if(q.y<1)continue;R(q.x-0.4,2.4,q.x+0.4,3.5,1.0,1.4,C3.tin,0.95,0.05,0.08);R(q.x-0.4,3.1,q.x+0.4,3.6,0,1.4,C3.tin,0.95,0.05,0.08);R(q.x-0.4,3.3,q.x+0.4,q.y+1.1,0,0.4,C3.tin,0.95,0.05,0.12);solder(q);}
+  label(p.val,0,-1.2,9,1.6,4.4,[0.82,0.82,0.8],false,true);shadow(-5.2,-6.9,5.2,6.2,0.6);return;}
+ if(kind==='SOT223'){R(-3.3,-1.8,3.3,1.8,0.1,1.7,C3.blk,0.2,0.2,0.2);for(const q of pads)B(q.x-Math.min(1.5,q.w*0.4),Math.sign(q.y)*1.8,q.x+Math.min(1.5,q.w*0.4),q.y,0,0.25,C3.tin,0.9);label(p.val,0,0,6,1.2,1.7,[0.8,0.8,0.8]);shadow(-3.3,-3.6,3.3,3.6,0.4);return;}
  if(kind==='DIP'){const xs=pads.map(q=>q.x),ys=pads.map(q=>q.y),hx=(Math.max(...xs)-Math.min(...xs))/2-1.0,hy=(Math.max(...ys)-Math.min(...ys))/2+1.2;
-  B(-hx,-hy,hx,hy,0.6,3.9,C3.blk,0.2);for(const q of pads){const s=Math.sign(q.x);B(s*hx,q.y-0.3,q.x+s*0.25,q.y+0.3,1.5,1.8,C3.tin,0.9);B(q.x-0.25,q.y-0.3,q.x+0.25,q.y+0.3,-1.5-V3T*2,1.8,C3.tin,0.9);}
-  M.cyl(rec,0,-hy,0.8,3.9,3.905,[0.2,0.2,0.22],0.1,16);shadow(-hx,-hy,hx,hy,0.6);return;}
- if(kind==='RADIAL'||kind==='CPSMD'){const D=kind==='RADIAL'?+a[2]:+a[1]||6.3,pp=kind==='RADIAL'?+a[1]:0,r=D/2-0.05,h=H;
-  const neg=pads.find(q=>q.num==='2'),ang=neg?Math.atan2(neg.y,neg.x):0,body=[0.12,0.20,0.40],strip=[0.62,0.72,0.88];
-  const colAt=t=>{let d=Math.abs(((t-ang)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);return d<0.5?strip:body;};
-  if(kind==='CPSMD'){B(-D/2-0.2,-D/2-0.2,D/2+0.2,D/2+0.2,0,1.6,C3.blk2,0.15);smdPads(0.2);}
-  const z0=kind==='CPSMD'?1.6:0.4;M.cyl(rec,0,0,r,z0,h-0.5,null,0.35,32,colAt,body);M.cyl(rec,0,0,r*0.94,h-0.5,h-0.3,body,0.3,32);M.cyl(rec,0,0,r*0.9,h-0.3,h,C3.tin,0.85,32,null,C3.tin);
-  B(-r*0.7,-0.12,r*0.7,0.12,h,h+0.03,[0.45,0.46,0.48],0.6);B(-0.12,-r*0.7,0.12,r*0.7,h,h+0.03,[0.45,0.46,0.48],0.6);if(kind==='RADIAL')pins();shadow(-r,-r,r,r,0.8);return;}
- if(kind==='IND'){const D=+a[1]||12,hh=Math.max(H,D*0.55);B(-D/2,-D/2,D/2,D/2,0.05,hh,[0.17,0.17,0.18],0.35);M.cyl(rec,0,0,D*0.36,hh,hh+0.02,[0.26,0.26,0.28],0.4,32);smdPads(0.3,0.9);shadow(-D/2,-D/2,D/2,D/2,0.8);return;}
- if(kind==='TERM'||kind==='T35'){const n=+a[1]||2,pp=kind==='TERM'?5.08:3.5,hw=kind==='TERM'?3.8:3.4,hy=n*pp/2,h=H,c=kind==='TERM'?C3.term50:C3.term35,mid=-hw*0.4,yp=i=>(i-(n-1)/2)*pp;
-  B(-hw,-hy,hw,hy,0,h*0.62,c,0.2);B(-hw,-hy,hw*0.2,hy,h*0.62,h,c,0.2);
-  for(let i=0;i<n;i++){const y=yp(i);B(hw-0.7,y-pp*0.32,hw+0.02,y+pp*0.32,h*0.14,h*0.5,[0.05,0.07,0.06],0.1);M.cyl(rec,mid,y,Math.min(1.35,pp*0.36),h-0.7,h+0.05,C3.tin,0.85,20);B(mid-Math.min(1.1,pp*0.3),y-0.18,mid+Math.min(1.1,pp*0.3),y+0.18,h+0.05,h+0.08,[0.25,0.25,0.27],0.4);
-   B(-hw-0.002,y-pp*0.5+0.12,-hw+0.002,y+pp*0.5-0.12,h*0.2,h*0.55,c.map(v=>v*0.85),0.2);}
+  R(-hx,-hy,hx,hy,0.6,3.9,C3.blk,0.2,0.3,0.35,{rb:0.3});for(const q of pads){const s=Math.sign(q.x);B(s*hx,q.y-0.3,q.x+s*0.25,q.y+0.3,1.5,1.8,C3.tin,0.9);B(q.x-0.25,q.y-0.3,q.x+0.25,q.y+0.3,-1.5-V3T*2,1.8,C3.tin,0.9);}
+  M.lathe(rec,0,-hy,[[0,3.86],[0.8,3.86],[0.8,3.905]],[0.08,0.08,0.09],0.1,16);label(p.val,0,0,hy*1.6,hx*0.6,3.9,[0.82,0.82,0.8],hy>hx,true);shadow(-hx,-hy,hx,hy,0.6);return;}
+ if(kind==='RADIAL'||kind==='CPSMD'){const D=kind==='RADIAL'?+a[2]:+a[1]||6.3,r=D/2-0.05,h=H,z0=kind==='CPSMD'?1.6:0.25;
+  const neg=pads.find(q=>q.num==='2'),ang=neg?Math.atan2(neg.y,neg.x):0,body=[0.10,0.17,0.36],strip=[0.70,0.78,0.92];
+  const colAt=t=>{let d=Math.abs(((t-ang)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);return d<0.45?strip:body;};
+  if(kind==='CPSMD'){R(-D/2-0.2,-D/2-0.2,D/2+0.2,D/2+0.2,0,1.6,C3.blk2,0.15,0.5,0.3);for(const q of pads)solder(q);}
+  M.lathe(rec,0,0,[[r*0.86,z0],[r*0.97,z0+0.05],[r,z0+0.5],[r,z0+1.0],[r*0.93,z0+1.35],[r,z0+1.7],[r,h-0.75],[r*0.985,h-0.35],[r*0.93,h-0.08],[r*0.87,h-0.12]],null,0.4,40,colAt);
+  M.lathe(rec,0,0,[[r*0.87,h-0.12],[r*0.87,h-0.16],[0,h-0.16]],C3.tin,0.85,40);
+  for(const [u,v] of [[1,0],[0,1]])R(-r*0.6*u-0.11*v,-r*0.6*v-0.11*u,r*0.6*u+0.11*v,r*0.6*v+0.11*u,h-0.2,h-0.1,[0.5,0.5,0.52],0.7,0.05,0.04);
+  M.lathe(rec,0,0,[[0,z0-0.05],[r*0.85,z0-0.05],[r*0.86,z0+0.1]],C3.blk,0.1,30);if(kind==='RADIAL')pins();shadow(-r,-r,r,r,0.8);return;}
+ if(kind==='IND'){const D=+a[1]||12,hh=Math.max(H,D*0.55);R(-D/2,-D/2,D/2,D/2,0.05,hh,[0.15,0.15,0.16],0.3,D*0.12,0.5,{rb:0.2});
+  M.lathe(rec,0,0,[[D*0.38,hh+0.002],[D*0.3,hh+0.02],[0,hh+0.02]],[0.24,0.24,0.25],0.35,40);for(const q of pads){solder(q);B(q.x-q.w*0.3,q.y-q.h*0.35,q.x+q.w*0.3,q.y+q.h*0.35,0.05,1.2,C3.tin,0.9);}
+  label(smdCode(String(Math.round(parseVal(String(p.val).split(' ')[0])*1e7)/10))||'',0,0,D*0.4,D*0.18,hh+0.02,[0.85,0.85,0.83],false,true);shadow(-D/2,-D/2,D/2,D/2,0.9);return;}
+ if(kind==='TERM'||kind==='T35'){const n=+a[1]||2,pp=kind==='TERM'?5.08:3.5,hw=kind==='TERM'?3.8:3.4,hy=n*pp/2,h=H,c=kind==='TERM'?C3.term50:C3.term35,mid=-hw*0.38,yp=i=>(i-(n-1)/2)*pp,rs=Math.min(1.25,pp*0.34);
+  const prof=[[-hw,0.0],[hw,0.0],[hw,h*0.58],[hw-0.35,h*0.64],[hw*0.25,h-0.25],[hw*0.25-0.25,h],[-hw+0.3,h],[-hw,h-0.3]];
+  M.extrude(rec,prof,-hy+0.05,hy-0.05,c,0.18,c.map(v=>v*0.92));
+  for(let i=0;i<n;i++){const y=yp(i);
+   R(hw-1.1,y-pp*0.3,hw+0.01,y+pp*0.3,h*0.12,h*0.5,[0.04,0.06,0.05],0.05,0.2,0.05);R(hw-1.0,y-pp*0.22,hw-0.4,y+pp*0.22,h*0.18,h*0.28,C3.tin,0.9,0.05,0.04);
+   M.lathe(rec,mid,y,[[0,h+0.006],[rs+0.28,h+0.006],[rs+0.28,h+0.02]],[0.03,0.045,0.035],0.05,24);
+   M.lathe(rec,mid,y,[[rs,h+0.02],[rs,h+0.14],[rs*0.82,h+0.24],[0,h+0.27]],C3.tin,0.9,24);B(mid-rs*0.92,y-0.16,mid+rs*0.92,y+0.16,h+0.2,h+0.275,[0.10,0.10,0.11],0.3);
+   if(kind==='TERM')B(mid-0.16,y-rs*0.92,mid+0.16,y+rs*0.92,h+0.2,h+0.275,[0.10,0.10,0.11],0.3);
+   if(i<n-1)B(-hw-0.01,y+pp/2-0.06,hw*0.2,y+pp/2+0.06,h*0.3,h+0.005,c.map(v=>v*0.7),0.1);}
   pins();shadow(-hw,-hy,hw,hy,0.9);return;}
- if(kind==='XH'||kind==='JST'){const n=+a[1]||2,pp=kind==='XH'?2.5:2.0,hw=kind==='XH'?2.9:2.4,hy=n*pp/2+1.2,h=H;B(-hw,-hy,hw,hy,0,h,C3.tan,0.15);B(-hw+0.6,-hy+0.6,hw-0.8,hy-0.6,h-2.5,h+0.01,[0.35,0.32,0.27],0.1);for(const q of pads)B(q.x-0.32,q.y-0.32,q.x+0.32,q.y+0.32,h-2.5,h-0.4,C3.tin,0.9);pins();shadow(-hw,-hy,hw,hy,0.6);return;}
- if(kind==='HDR'||kind==='HDR2'){for(const q of pads){B(q.x-1.27,q.y-1.27,q.x+1.27,q.y+1.27,0,2.5,C3.blk,0.15);B(q.x-0.32,q.y-0.32,q.x+0.32,q.y+0.32,-3,8.5,C3.gold,0.95);}shadow(bb[0],bb[1],bb[2],bb[3],0.5);return;}
- if(p.t==='MOD'&&(kind==='MODD'||kind==='MODE'||kind==='DIP')){v3Module(M,S,p,rec,f,kind,B,pins,shadow);return;}
- if(kind==='TO92'){M.cyl(rec,0,0.2,2.3,1.5,5.8,C3.blk,0.25,24);pins();shadow(-2.4,-2.2,2.4,2.6,0.5);return;}
- if(kind==='TO220'){B(-5.1,-0.9,5.1,3.6,3,18.5,C3.blk,0.25);B(-5.1,-2.2,5.1,-0.9,3,21.5,C3.tin,0.85);for(const q of pads)B(q.x-0.4,q.y-0.3,q.x+0.4,q.y+0.3,-2,3,C3.tin,0.9);shadow(-5.1,-2.2,5.1,3.6,0.8);return;}
- if(kind==='LED'){const D=+a[1]||5,c=col(p.val);M.cyl(rec,0,0,D/2+0.4,1.0,2.0,c.map(v=>v*0.8),0.4,28);M.cyl(rec,0,0,D/2,2.0,H-D/2,c,0.55,28);M.cyl(rec,0,0,D/2*0.8,H-D/2,H-D/4,c,0.6,28);M.cyl(rec,0,0,D/2*0.45,H-D/4,H,c,0.6,28,null,c.map(v=>Math.min(1,v+0.25)));pins();shadow(-D/2,-D/2,D/2,D/2,0.6);return;}
+ if(kind==='XH'||kind==='JST'){const n=+a[1]||2,pp=kind==='XH'?2.5:2.0,hw=kind==='XH'?2.9:2.4,hy=n*pp/2+1.2,h=H;R(-hw,-hy,hw,hy,0,h,C3.tan,0.15,0.3,0.3);R(-hw+0.6,-hy+0.6,hw-0.8,hy-0.6,h-2.5,h+0.01,[0.33,0.30,0.25],0.1,0.2,0.05);for(const q of pads)B(q.x-0.32,q.y-0.32,q.x+0.32,q.y+0.32,h-2.5,h-0.4,C3.tin,0.9);pins();shadow(-hw,-hy,hw,hy,0.6);return;}
+ if(kind==='HDR'||kind==='HDR2'){for(const q of pads){R(q.x-1.27,q.y-1.27,q.x+1.27,q.y+1.27,0,2.5,C3.blk,0.15,0.15,0.15);R(q.x-0.32,q.y-0.32,q.x+0.32,q.y+0.32,-3,8.5,C3.gold,0.95,0.05,0.12);}shadow(bb[0],bb[1],bb[2],bb[3],0.5);return;}
+ if(p.t==='MOD'&&(kind==='MODD'||kind==='MODE'||kind==='DIP')){v3Module(M,S,Lb,AT,p,rec,f,kind,R,B,pins,shadow,label);return;}
+ if(kind==='TO92'){M.lathe(rec,0,0.2,[[0,1.5],[2.3,1.5],[2.35,1.7],[2.35,5.4],[2.2,5.8],[0,5.8]],C3.blk,0.2,28);pins();label(p.val,0,0.2,3.6,1,5.8,[0.8,0.8,0.8]);shadow(-2.4,-2.2,2.4,2.6,0.5);return;}
+ if(kind==='TO220'){R(-5.1,-0.9,5.1,3.6,3,18.5,C3.blk,0.2,0.3,0.4);R(-5.1,-2.2,5.1,-0.9,3,21.5,C3.tin,0.85,0.3,0.2);for(const q of pads)B(q.x-0.4,q.y-0.3,q.x+0.4,q.y+0.3,-2,3,C3.tin,0.9);shadow(-5.1,-2.2,5.1,3.6,0.8);return;}
+ if(kind==='LED'){const D=+a[1]||5,c=col(p.val),r=D/2;M.lathe(rec,0,0,[[0,1.0],[r+0.45,1.0],[r+0.45,2.0],[r,2.0],[r,H-r],[r*0.92,H-r*0.6],[r*0.7,H-r*0.28],[r*0.38,H-r*0.07],[0,H]],c,0.6,32);pins();shadow(-r,-r,r,r,0.6);return;}
  if(kind==='AXIAL'){const pp=+a[1]||10.16,bl=Math.min(pp-3.4,6.4)/2,r=p.t==='L'?1.3:p.t==='D'||p.t==='ZD'?1.0:1.15,zc=r+0.25;
   const body=p.t==='D'?C3.blk:p.t==='ZD'?[0.75,0.25,0.2]:p.t==='L'?[0.25,0.48,0.32]:[0.85,0.75,0.55];M.hcyl(rec,-bl,bl,0,zc,r,body,0.2);
   if(p.t==='R'){const bd=bands(parseVal(p.val));if(bd){const cs=[RCOL[bd[0]],RCOL[bd[1]],bd[2]>=0?RCOL[bd[2]]:'#c9a227','#c9a227'];[-bl+0.9,-bl+1.8,-bl+2.7,bl-1.0].forEach((px,i)=>M.hcyl(rec,px-0.3,px+0.3,0,zc,r+0.02,hex3(cs[i]),0.2));}}
   if(p.t==='D'||p.t==='ZD')M.hcyl(rec,-bl+0.4,-bl+0.9,0,zc,r+0.02,[0.8,0.8,0.8],0.3);
   for(const s of [-1,1]){B(s*bl,-0.25,s*pp/2,0.25,zc-0.25,zc+0.25,C3.tin,0.9);B(s*pp/2-0.25,-0.25,s*pp/2+0.25,0.25,-2,zc+0.25,C3.tin,0.9);}shadow(-pp/2,-r,pp/2,r,0.4);return;}
- if(kind==='CDISC'){const pp=+a[1]||5.08;B(-pp/2-0.6,-0.8,pp/2+0.6,0.8,1.2,pp+2.4,[0.84,0.55,0.24],0.25);pins();shadow(-pp/2-0.6,-0.8,pp/2+0.6,0.8,0.5);return;}
- // Rückfall: Gehäuse aus der Pad-Fläche
- const sm=pads.every(q=>!q.d);const inset=sm?0.35:0.1;B(bb[0]+inset,bb[1]+inset,bb[2]-inset,bb[3]-inset,sm?0.1:0.3,Math.max(0.6,H),[0.2,0.21,0.23],0.25);if(sm)smdPads(0.2);else pins();shadow(bb[0],bb[1],bb[2],bb[3],0.5);}
+ if(kind==='CDISC'){const pp=+a[1]||5.08;R(-pp/2-0.6,-0.8,pp/2+0.6,0.8,1.2,pp+2.4,[0.84,0.55,0.24],0.25,0.7,0.7);pins();shadow(-pp/2-0.6,-0.8,pp/2+0.6,0.8,0.5);return;}
+ const sm=pads.every(q=>!q.d),inset=sm?0.35:0.1;R(bb[0]+inset,bb[1]+inset,bb[2]-inset,bb[3]-inset,sm?0.1:0.3,Math.max(0.6,H),[0.2,0.21,0.23],0.25,0.3,0.25);if(sm)for(const q of pads)solder(q);else pins();label(p.val,(bb[0]+bb[2])/2,(bb[1]+bb[3])/2,(bb[2]-bb[0])*0.7,(bb[3]-bb[1])*0.3,Math.max(0.6,H),[0.8,0.8,0.8]);shadow(bb[0],bb[1],bb[2],bb[3],0.5);}
 
 /* Aufgesteckte Module, z. B. ESP32 DevKitC, mit Buchsenleisten */
-function v3Module(M,S,p,rec,f,kind,B,pins,shadow){const pads=f.pads,xs=[...new Set(pads.map(q=>Math.round(q.x*100)/100))],ys=pads.map(q=>q.y),y0=Math.min(...ys),y1=Math.max(...ys),sock=kind==='MODE'?0:8.5;
- if(sock){for(const x of xs){const col=pads.filter(q=>Math.abs(q.x-x)<0.05);const a=Math.min(...col.map(q=>q.y)),b=Math.max(...col.map(q=>q.y));B(x-1.27,a-1.27,x+1.27,b+1.27,0,sock,C3.blk,0.15);for(const q of col)B(q.x-0.5,q.y-0.5,q.x+0.5,q.y+0.5,sock,sock+0.004,[0.02,0.02,0.02],0);}}
+function v3Module(M,S,Lb,AT,p,rec,f,kind,R,B,pins,shadow,label){const pads=f.pads,xs=[...new Set(pads.map(q=>Math.round(q.x*100)/100))],ys=pads.map(q=>q.y),y0=Math.min(...ys),y1=Math.max(...ys),sock=kind==='MODE'?0:8.5;
+ if(sock){for(const x of xs){const col=pads.filter(q=>Math.abs(q.x-x)<0.05);const a=Math.min(...col.map(q=>q.y)),b=Math.max(...col.map(q=>q.y));R(x-1.27,a-1.27,x+1.27,b+1.27,0,sock,C3.blk,0.15,0.15,0.2);
+  for(const q of col)R(q.x-0.45,q.y-0.45,q.x+0.45,q.y+0.45,sock-0.6,sock+0.004,[0.02,0.02,0.02],0,0.05,0.02);}pins();}
  const hx=(Math.max(...xs)-Math.min(...xs))/2+1.3,esp=p.mod==='DEVKITC38'||/devkit|esp32/i.test(p.val||''),top=y0-(esp?5.6:2.5),botY=y1+(esp?3.2:2.5),zb=sock+2.5,zt=zb+1.6;
- for(const x of xs)B(x-1.27,y0-1.27,x+1.27,y1+1.27,sock,zb,C3.blk,0.15);
- const pc=esp?[0.08,0.08,0.09]:hex3(p.mod==='HX711'?'#1f7a3a':p.mod==='PICO'?'#2e8b57':'#1e4f9a');B(-hx,top,hx,botY,zb,zt,pc,0.25);
- for(const q of pads){M.cyl(rec,q.x,q.y,0.75,zt,zt+0.25,C3.tin,0.9,12);}
- if(esp){B(-9,top,9,top+25.5,zt,zt+0.8,[0.10,0.14,0.30],0.3);B(-8.2,top+6.9,8.2,top+24.9,zt+0.8,zt+3.2,[0.66,0.67,0.70],0.8);
+ for(const x of xs){for(const q of pads.filter(q=>Math.abs(q.x-x)<0.05)){R(q.x-0.32,q.y-0.32,q.x+0.32,q.y+0.32,sock-3,zb,C3.gold,0.95,0.05,0.05);}R(x-1.27,y0-1.27,x+1.27,y1+1.27,sock+0.01,zb,C3.blk,0.15,0.15,0.15);}
+ const pc=esp?[0.07,0.07,0.08]:hex3(p.mod==='HX711'?'#1f7a3a':p.mod==='PICO'?'#2e8b57':'#1e4f9a');R(-hx,top,hx,botY,zb,zt,pc,0.3,1.2,0.25,{rb:0.2});
+ for(const q of pads){M.lathe(rec,q.x,q.y,[[0.78,zt],[0.72,zt+0.18],[0.4,zt+0.32],[0,zt+0.36]],C3.tin,0.95,14);}
+ if(esp){R(-9,top+0.1,9,top+25.6,zt,zt+0.8,[0.08,0.11,0.25],0.35,0.4,0.1);R(-8.2,top+6.9,8.2,top+24.9,zt+0.8,zt+3.2,[0.70,0.71,0.73],0.8,0.6,0.35);
+  label('ESP32-WROOM-32',0,top+13.5,13.5,2.2,zt+3.2,[0.25,0.25,0.27],false,true);label('Espressif',0,top+18,9,1.6,zt+3.2,[0.32,0.32,0.34]);label('CE  FCC',0,top+21.5,7,1.2,zt+3.2,[0.35,0.35,0.37]);
   for(let i=0;i<6;i++){const yy=top+1.0+i*0.85;B(-7,yy,7,yy+0.3,zt+0.8,zt+0.83,C3.gold,0.9);}for(let i=0;i<5;i++){const yy=top+1.0+i*0.85,sx=i%2?-7:6.7;B(sx,yy,sx+0.3,yy+1.15,zt+0.8,zt+0.83,C3.gold,0.9);}
-  B(-3.9,botY-5.4,3.9,botY+0.9,zt,zt+2.8,C3.tin,0.9);B(-2.9,botY+0.88,2.9,botY+0.92,zt+0.6,zt+2.2,[0.05,0.05,0.05],0);
-  for(const s of [-1,1]){B(s*10.6-2,botY-6.5,s*10.6+2,botY-3.0,zt,zt+1.4,[0.85,0.83,0.78],0.2);M.cyl(rec,s*10.6,botY-4.75,0.9,zt+1.4,zt+1.9,C3.blk,0.2,14);}
-  B(3.0,botY-15,7.8,botY-11.2,zt,zt+1.6,C3.blk,0.25);B(-6.5,botY-12,-5.5,botY-11.2,zt,zt+0.5,[1,0.2,0.15],0.5);}
- else{B(-hx*0.45,(top+botY)/2-3,hx*0.45,(top+botY)/2+3,zt,zt+1.2,C3.blk,0.25);}
+  R(-3.9,botY-5.4,3.9,botY+0.9,zt,zt+2.8,[0.78,0.79,0.81],0.9,0.6,0.5);R(-3.0,botY+0.86,3.0,botY+0.95,zt+0.6,zt+2.2,[0.03,0.03,0.03],0,0.3,0.1);
+  for(const s of [-1,1]){R(s*10.6-2,botY-6.5,s*10.6+2,botY-3.0,zt,zt+1.4,[0.86,0.84,0.79],0.25,0.2,0.15);M.lathe(rec,s*10.6,botY-4.75,[[0.95,zt+1.4],[0.95,zt+1.8],[0.85,zt+1.95],[0,zt+1.95]],C3.blk,0.2,18);}
+  R(3.0,botY-15,7.8,botY-11.2,zt,zt+1.6,C3.blk,0.25,0.15,0.15);label('AMS1117',5.4,botY-13.1,4.2,0.9,zt+1.6,[0.8,0.8,0.8]);
+  R(-7.6,botY-15.5,-3.0,botY-11,zt,zt+1.1,C3.blk,0.25,0.15,0.15);R(-6.6,botY-10.2,-5.4,botY-9.6,zt,zt+0.45,[1,0.25,0.18],0.5,0.08,0.06);}
+ else{R(-hx*0.45,(top+botY)/2-3,hx*0.45,(top+botY)/2+3,zt,zt+1.2,C3.blk,0.25,0.2,0.2);label(p.val,0,(top+botY)/2,hx*0.8,1.5,zt+1.2,[0.8,0.8,0.8]);}
  shadow(-hx,top,hx,botY,1.5);}
 
 /* Alles zusammenbauen und hochladen */
-function v3Build(){const gl=V3.gl,b=v3Board(),parts=v3Mesh(),sh=v3Mesh(),pv=ST.pv;
- if(pv.parts){for(const p of P.sch.parts){if(isPow(p))continue;const rec=P.pcb.fps[p.id];if(!rec)continue;const bb=fpBB(p,rec);if(bb[2]<0||bb[0]>P.pcb.w||bb[3]<0||bb[1]>P.pcb.h)continue;try{v3Part(parts,sh,p,rec);}catch(e){console.warn('3D',p.ref,e);}}}
- const bw=P.pcb.w,bh=P.pcb.h,gnd=v3Mesh();gnd.flat(-bw*0.1,-bh*0.1,bw*1.1,bh*1.1,9,true);  // Bodenschatten unter der Platine
+function v3Build(){const gl=V3.gl,b=v3Board(),parts=v3Mesh(),sh=v3Mesh(),lb=v3Mesh(),AT=v3Atlas(),pv=ST.pv;
+ if(pv.parts){for(const p of P.sch.parts){if(isPow(p))continue;const rec=P.pcb.fps[p.id];if(!rec)continue;const bb=fpBB(p,rec);if(bb[2]<0||bb[0]>P.pcb.w||bb[3]<0||bb[1]>P.pcb.h)continue;try{v3Part(parts,sh,lb,AT,p,rec);}catch(e){console.warn('3D',p.ref,e);}}}
+ const bw=P.pcb.w,bh=P.pcb.h,gnd=v3Mesh();gnd.flat(-bw*0.1,-bh*0.1,bw*1.1,bh*1.1,9,true);
  const up=m=>{const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.a),gl.STATIC_DRAW);return {buf,n:m.a.length/12};};
  if(V3.buf)for(const k in V3.buf)gl.deleteBuffer(V3.buf[k].buf);
- V3.buf={top:up(b.top),bot:up(b.bot),edge:up(b.edge),parts:up(parts),sh:up(sh),gnd:up(gnd)};
+ V3.buf={top:up(b.top),bot:up(b.bot),edge:up(b.edge),parts:up(parts),sh:up(sh),gnd:up(gnd),lb:up(lb)};
+ if(V3.tex.L)gl.deleteTexture(V3.tex.L);V3.tex.L=v3Tex(AT.c,true);
  for(const s of ['F','B']){if(V3.tex[s])gl.deleteTexture(V3.tex[s]);V3.tex[s]=v3Tex(v3BoardCanvas(s),true);}}
 
 /* Matrizen */
@@ -1999,7 +2058,7 @@ function v3Draw(){const gl=V3.gl,cv=V3.cv,L=V3.loc,d=Math.min(2,window.devicePix
   gl.uniform1i(L.uMode,mode);if(tex)gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1f(L.uA,al||1);gl.drawArrays(gl.TRIANGLES,0,o.n);};
  const B=V3.buf;draw(B.top,1,V3.tex.F);draw(B.bot,1,V3.tex.B);draw(B.edge,0);draw(B.parts,0);
  gl.enable(gl.BLEND);gl.depthMask(false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-2,-2);
- gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);draw(B.sh,2,V3.shTex,0.55);if(eye[1]>0)draw(B.gnd,2,V3.shTex,0.42);
+ gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);draw(B.lb,3,V3.tex.L);draw(B.sh,2,V3.shTex,0.55);if(eye[1]>0)draw(B.gnd,2,V3.shTex,0.42);
  gl.disable(gl.POLYGON_OFFSET_FILL);gl.depthMask(true);gl.disable(gl.BLEND);}
 
 function v3Frame(){V3.raf=0;const A=V3.anim;if(A){const t=Math.min(1,(performance.now()-A.t0)/A.dur),e=t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;for(const k in A.to)V3.cam[k]=A.from[k]+(A.to[k]-A.from[k])*e;if(t>=1)V3.anim=null;}
