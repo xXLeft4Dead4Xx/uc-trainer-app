@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.__STANDALONE=true;window.__VERSION="202612151135";window.__VER=202612151135;</script>
+<script>window.__STANDALONE=true;window.__VERSION="202612161724";window.__VER=202612161724;</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -627,6 +627,42 @@ function erc(P,NL){const out=[],S=P.sch;const refs=new Map();const ncs=new Set((
  const lc=new Map();for(const l of S.labels)lc.set(l.text,(lc.get(l.text)||0)+1);const pw=new Set(S.parts.filter(isPow).map(p=>p.val));
  for(const l of S.labels)if(lc.get(l.text)===1&&!pw.has(l.text))out.push({lv:'warn',msg:`Label „${l.text}“ kommt nur einmal vor`,x:l.x,y:l.y,v:'sch',sh:l.sh||0});
  return out;}
+/* ---------- Bauteil-Umriss (Platzbedarf) und Steckerausrichtung ---------- */
+// Körper, die größer sind als ihr Bestückungsdruck (aus den 3D-Modellen)
+const BODYX={TO220:[-5.1,-2.2,5.1,3.6],TO92:[-2.4,-2.2,2.4,2.6],TO263:[-5.2,-6.9,5.2,6.2],SOT223:[-3.3,-3.6,3.3,3.6],BUZ12:[-6,-6,6,6],USBC:[-13.3,-6,1.6,6],USBC6:[-4.17,-0.5,4.17,6.3]};
+// Richtung, in die das Kabel bzw. der Stecker eingeführt wird (Footprint-Koordinaten)
+const CONNDIR={TERM:[1,0],T35:[1,0],USBC6:[0,1],USBC:[-1,0]};
+const fpBase=p=>{const k=String(fpKey(p));return k.startsWith('U:')?'U':k.split('/')[0].split('-')[0];};
+function courtyard(p,rec,m=0.25){const b=fpOf(p).bb,x=BODYX[fpBase(p)];const l=x?[Math.min(b[0],x[0]),Math.min(b[1],x[1]),Math.max(b[2],x[2]),Math.max(b[3],x[3])]:b;const c=[xf(rec,l[0],l[1]),xf(rec,l[2],l[3])];
+ return [Math.min(c[0][0],c[1][0])-m,Math.min(c[0][1],c[1][1])-m,Math.max(c[0][0],c[1][0])+m,Math.max(c[0][1],c[1][1])+m];}
+// runde Körper (Elko, Summer, LED) als Kreis prüfen, sonst Rechteck
+function bodyShape(p,rec){const k=String(fpKey(p)).split('/')[0].split('-'),nm=k[0],n1=parseFloat(k[1]),n2=parseFloat(k[2]);let r=null;
+ if(nm==='RADIAL')r=n2/2+0.15;else if(nm==='BUZ12')r=6.1;else if(nm==='LED'||nm==='LEDRGB')r=(n1||5)/2+0.3;
+ if(r){const c=xf(rec,0,0);return {c,r};}return {B:courtyard(p,rec,0)};}
+function bodyOverlap(a,b){if(a.B&&b.B){const ov=Math.min(a.B[2],b.B[2])-Math.max(a.B[0],b.B[0]),oh=Math.min(a.B[3],b.B[3])-Math.max(a.B[1],b.B[1]);return Math.min(ov,oh);}
+ if(a.c&&b.c)return a.r+b.r-Math.hypot(a.c[0]-b.c[0],a.c[1]-b.c[1]);const C=a.c?a:b,R=a.c?b:a,nx=Math.max(R.B[0],Math.min(C.c[0],R.B[2])),ny=Math.max(R.B[1],Math.min(C.c[1],R.B[3]));
+ if(nx===C.c[0]&&ny===C.c[1])return C.r+Math.min(C.c[0]-R.B[0],R.B[2]-C.c[0],C.c[1]-R.B[1],R.B[3]-C.c[1]);return C.r-Math.hypot(nx-C.c[0],ny-C.c[1]);}
+function partH(p){if(typeof compHeight==='function'){try{return compHeight(p);}catch(e){}}return fpOf(p).pads.some(q=>q.d)?10:1.5;}
+const EDGEN={l:'links',r:'rechts',t:'oben',b:'unten'};
+// Prüft, ob die Kabeleinführung eines Steckers zum nächsten Platinenrand zeigt; liefert auch die richtige Drehung
+function connCheck(P,p,rec){const d0=CONNDIR[fpBase(p)];if(!d0||!rec)return null;const o=xf(rec,0,0),e=xf(rec,d0[0],d0[1]),dx=Math.round(e[0]-o[0]),dy=Math.round(e[1]-o[1]);
+ const b=fpBB(p,rec),W=P.pcb.w,H=P.pcb.h,dist={l:b[0],r:W-b[2],t:b[1],b:H-b[3]},side=dx>0?'r':dx<0?'l':dy>0?'b':'t';
+ const near=Object.keys(dist).sort((a,c)=>dist[a]-dist[c])[0],usb=/^USBC/.test(fpBase(p)),LIM=usb?2.5:10;
+ // gewünschte Drehung: Einführrichtung zeigt zum nächsten Rand
+ const want={r:[1,0],l:[-1,0],b:[0,1],t:[0,-1]}[near];let fixR=null;for(const r of [0,90,180,270]){const t={...rec,r},a=xf(t,0,0),c=xf(t,d0[0],d0[1]);if(Math.round(c[0]-a[0])===want[0]&&Math.round(c[1]-a[1])===want[1]){fixR=r;break;}}
+ return {side,dist:dist[side],near,nearDist:dist[near],ok:dist[side]<=LIM,usb,LIM,NEAR:12,fixR,bb:b};}
+// Dreht falsch ausgerichtete Stecker zum nächsten Rand (Mittelpunkt bleibt, Leiterbahn-Enden wandern mit) und schiebt sie an den Rand
+function fixConnectors(P,o={}){const done=[],m=o.margin??0.8;for(const p of P.sch.parts){if(isPow(p))continue;const rec=P.pcb.fps[p.id];const c=connCheck(P,p,rec);if(!c||c.fixR===null)continue;
+  if(c.ok&&!o.snap)continue;if(!c.ok&&c.nearDist>c.NEAR&&!o.all)continue;
+  const f=fpOf(p),old=f.pads.map(q=>xf(rec,q.x,q.y)),bb0=fpBB(p,rec),cx=(bb0[0]+bb0[2])/2,cy=(bb0[1]+bb0[3])/2;
+  if(!c.ok){rec.r=c.fixR;const b1=fpBB(p,rec);rec.x=r3(rec.x+cx-(b1[0]+b1[2])/2);rec.y=r3(rec.y+cy-(b1[1]+b1[3])/2);}
+  const b=fpBB(p,rec),W=P.pcb.w,H=P.pcb.h,ed=c.usb?-0.0:m;let sx=0,sy=0;
+  if(c.near==='l')sx=ed-b[0];else if(c.near==='r')sx=W-ed-b[2];else if(c.near==='t')sy=ed-b[1];else sy=H-ed-b[3];
+  if(!c.ok||o.snap){rec.x=r3(rec.x+sx);rec.y=r3(rec.y+sy);}
+  if(b[0]+sx<0.3)rec.x=r3(rec.x+0.3-(b[0]+sx));if(b[2]+sx>W-0.3)rec.x=r3(rec.x-(b[2]+sx-W+0.3));if(b[1]+sy<0.3)rec.y=r3(rec.y+0.3-(b[1]+sy));if(b[3]+sy>H-0.3)rec.y=r3(rec.y-(b[3]+sy-H+0.3));
+  const nw=f.pads.map(q=>xf(rec,q.x,q.y));if(o.rip&&!c.ok){const at=t=>old.some(q=>(Math.abs(t.x1-q[0])<0.01&&Math.abs(t.y1-q[1])<0.01)||(Math.abs(t.x2-q[0])<0.01&&Math.abs(t.y2-q[1])<0.01));P.pcb.tracks=P.pcb.tracks.filter(t=>!at(t));}else for(const t of P.pcb.tracks)for(const k of ['1','2'])for(let i=0;i<old.length;i++)if(Math.abs(t['x'+k]-old[i][0])<0.01&&Math.abs(t['y'+k]-old[i][1])<0.01){t['x'+k]=r3(nw[i][0]);t['y'+k]=r3(nw[i][1]);break;}
+  done.push(p.ref);}
+ return done;}
 function drc(P,NL,C){NL=NL||netlist(P);C=C||pcbConn(P,NL);const out=[],R=P.pcb.rules;
  for(const s of C.shorts){const [x,y]=itemXY(s.it);out.push({lv:'err',msg:'Kurzschluss zwischen '+s.nets.join(' und '),x,y,v:'pcb'});}
  const holes=P.pcb.holes.map(h=>({k:'hole',x:h.x,y:h.y,d:h.d}));
@@ -637,12 +673,23 @@ function drc(P,NL,C){NL=NL||netlist(P);C=C||pcbConn(P,NL);const out=[],R=P.pcb.r
   if(m<R.edge-1e-4){const [x,y]=itemXY(it);out.push({lv:m<0?'err':'warn',msg:(m<0?'Kupfer außerhalb der Platine':'Kupfer zu nah am Rand')+` (${desc(it)})`,x,y,v:'pcb'});}}
  for(const t of P.pcb.tracks)if(t.w<R.minw)out.push({lv:'err',msg:`Leiterbahn ${t.w} mm schmaler als Minimum ${R.minw} mm`,x:(t.x1+t.x2)/2,y:(t.y1+t.y2)/2,v:'pcb'});
  for(const v of P.pcb.vias)if(v.h<R.mind)out.push({lv:'err',msg:`Via-Bohrung ${v.h} mm kleiner als Minimum ${R.mind} mm`,x:v.x,y:v.y,v:'pcb'});
- const bbs=[];for(const p of P.sch.parts){if(isPow(p))continue;const rec=P.pcb.fps[p.id];if(!rec)continue;const b=fpBB(p,rec);bbs.push([p,b,rec]);if(b[0]<0||b[1]<0||b[2]>P.pcb.w||b[3]>P.pcb.h)out.push({lv:'warn',msg:`${p.ref} liegt nicht vollständig auf der Platine`,x:rec.x,y:rec.y,v:'pcb'});}
- for(let i=0;i<bbs.length;i++)for(let j=i+1;j<bbs.length;j++){const a=bbs[i],b=bbs[j];if(fpKey(a[0])==='UNO'||fpKey(b[0])==='UNO')continue;if(a[2].side!==b[2].side&&!(fpOf(a[0]).pads.some(q=>q.d)||fpOf(b[0]).pads.some(q=>q.d)))continue;
-  const ov=Math.min(a[1][2],b[1][2])-Math.max(a[1][0],b[1][0]),oh=Math.min(a[1][3],b[1][3])-Math.max(a[1][1],b[1][1]);if(ov>0.3&&oh>0.3)out.push({lv:'warn',msg:`${a[0].ref} und ${b[0].ref} überlappen`,x:(a[2].x+b[2].x)/2,y:(a[2].y+b[2].y)/2,v:'pcb'});}
+ const bbs=[];for(const p of P.sch.parts){if(isPow(p))continue;const rec=P.pcb.fps[p.id];if(!rec)continue;const b=fpBB(p,rec);bbs.push([p,courtyard(p,rec,0),rec,b]);if(b[0]<0||b[1]<0||b[2]>P.pcb.w||b[3]>P.pcb.h)out.push({lv:'err',msg:`${p.ref} ragt über den Platinenrand`,x:rec.x,y:rec.y,v:'pcb'});}
+ const tht=p=>fpOf(p).pads.some(q=>q.d);
+ for(let i=0;i<bbs.length;i++)for(let j=i+1;j<bbs.length;j++){const a=bbs[i],b=bbs[j];if(fpKey(a[0])==='UNO'||fpKey(b[0])==='UNO')continue;if(a[2].side!==b[2].side&&!(tht(a[0])||tht(b[0])))continue;
+  if(a[1][0]>b[1][2]+0.5||b[1][0]>a[1][2]+0.5||a[1][1]>b[1][3]+0.5||b[1][1]>a[1][3]+0.5)continue;
+  const o=bodyOverlap(bodyShape(a[0],a[2]),bodyShape(b[0],b[2])),mx=(a[2].x+b[2].x)/2,my=(a[2].y+b[2].y)/2;
+  if(o>0.05)out.push({lv:'err',msg:`${a[0].ref} und ${b[0].ref} kollidieren (Körper überlappen ${de2(o)} mm)`,x:mx,y:my,v:'pcb',col:[a[0].id,b[0].id]});
+  else if(o>-0.3&&(partH(a[0])>3||partH(b[0])>3))out.push({lv:'warn',msg:`${a[0].ref} und ${b[0].ref} stehen sehr dicht (unter 0,3 mm) – Bestückung schwierig`,x:mx,y:my,v:'pcb'});}
+ for(const h of P.pcb.holes){const rr=h.d/2+1.6;for(const [p,cb,rec] of bbs){if((rec.side==='B'&&!tht(p))||fpKey(p)==='UNO')continue;const bs=bodyShape(p,rec);if(bodyOverlap(bs,{c:[h.x,h.y],r:rr})>0)out.push({lv:'err',msg:`${p.ref} liegt im Bereich des Befestigungslochs (Schraubenkopf braucht Ø ${de2(2*rr)} mm)`,x:h.x,y:h.y,v:'pcb'});}}
+ for(const [p,cb,rec,bb] of bbs){const c=connCheck(P,p,rec);if(!c)continue;const what=c.usb?'Steckeröffnung':'Kabeleinführung';
+  if(!c.ok&&c.nearDist<=c.NEAR&&c.near!==c.side)out.push({lv:'err',msg:`${p.ref}: ${what} zeigt nach ${EDGEN[c.side]}, der Stecker liegt aber am Rand ${EDGEN[c.near]} – um ${((c.fixR-(rec.r||0))%360+360)%360}° drehen`,x:rec.x,y:rec.y,v:'pcb',conn:p.id});
+  else if(!c.ok)out.push({lv:c.usb?'err':'warn',msg:`${p.ref}: ${what} liegt ${de2(c.dist)} mm vom Platinenrand entfernt – Stecker an den Rand setzen`,x:rec.x,y:rec.y,v:'pcb',conn:p.id});
+  else{const S=c.side,co=S==='t'?[bb[0]+0.3,0,bb[2]-0.3,bb[1]]:S==='b'?[bb[0]+0.3,bb[3],bb[2]-0.3,P.pcb.h]:S==='l'?[0,bb[1]+0.3,bb[0],bb[3]-0.3]:[bb[2],bb[1]+0.3,P.pcb.w,bb[3]-0.3];
+   for(const [q,qb] of bbs){if(q===p||partH(q)<=2.5)continue;if(qb[0]<co[2]&&qb[2]>co[0]&&qb[1]<co[3]&&qb[3]>co[1])out.push({lv:'err',msg:`${q.ref} steht vor der ${what} von ${p.ref} – Kabel kann nicht eingeführt werden`,x:(qb[0]+qb[2])/2,y:(qb[1]+qb[3])/2,v:'pcb'});}}}
  out.push(...pourIslands(P,NL));
  if(C.open)out.push({lv:'warn',msg:`${C.open} Verbindung${C.open>1?'en':''} noch nicht verlegt (Luftlinien)`,x:C.rats[0].x1,y:C.rats[0].y1,v:'pcb',rats:1});
  return out;}
+const de2=v=>(Math.round(v*10)/10).toFixed(1).replace('.',',');
 function desc(it){return it.k==='pad'?`${it.ref}-${it.num}`:it.k==='track'?'Leiterbahn':it.k==='via'?'Via':'Bohrung';}
 
 /* ---------- Platinenkontur ---------- */
@@ -1246,10 +1293,13 @@ const pcbH={
   if(ST.ptool==='hole'){const g=P.pcb.grid||1.27;snap();P.pcb.holes.push({id:uid(),x:r3(snapTo(w.x,g)),y:r3(snapTo(w.y,g)),d:3.2});changed();return;}
   if(ST.ptool==='text'){const g=P.pcb.grid||1.27;addText(r3(snapTo(w.x,g)),r3(snapTo(w.y,g)));return;}
   if(ST.ptool==='del'){const h=hitPCB(w);if(!h)return;if(h.k==='fp')return toast('Bauteile löschst du im Schaltplan');snap();delPCB(h);changed();return;}
-  if(ST.drag){const m=ST.drag.moved;ST.drag=null;if(m)changed();}},
+  if(ST.drag){const m=ST.drag.moved,g=ST.drag.g;ST.drag=null;if(m&&g&&g.fps.length===1)autoOrient(g);if(m)changed();}},
  hover(w){hudXY(w);if(ST.ptool==='track'){ST.rcur=snapR(w);req();}},
  tap(){if(ST.ptool==='sel'){ST.psel=null;ST.pms=[];ST.hiNet=null;updProps();req();}},
  cancel(){ST.box=null;if(ST.drag&&ST.drag.moved){ST.drag=null;changed();}ST.drag=null;}};
+// Stecker, der am Rand abgelegt wird, zeigt automatisch mit der Kabeleinführung nach außen
+function autoOrient(g){const it=g.fps[0],rec=it.o,p=P.sch.parts.find(q=>P.pcb.fps[q.id]===rec);if(!p)return;const c=connCheck(P,p,rec);if(!c||c.ok||c.nearDist>8||c.fixR===null)return;
+ const bb0=fpBB(p,rec),cx=(bb0[0]+bb0[2])/2,cy=(bb0[1]+bb0[3])/2;rec.r=c.fixR;const b1=fpBB(p,rec);rec.x=r3(rec.x+cx-(b1[0]+b1[2])/2);rec.y=r3(rec.y+cy-(b1[1]+b1[3])/2);applyFpEnds(g.ends);toast(p.ref+': Kabeleinführung zum Rand '+EDGEN[c.near]+' gedreht');}
 function delPCB(h){const k=PK[h.k];if(!k)return;P.pcb[k]=P.pcb[k].filter(q=>q.id!==h.id);if(ST.psel&&ST.psel.id===h.id)ST.psel=null;}
 function rotFP(){if(ST.pms.length)return pGroupRot();const h=ST.psel;if(!h||(h.k!=='fp'&&h.k!=='text'))return toast('Erst ein Bauteil oder einen Text wählen');snap();const g=pGroupOrig([h]),o=objOf(h);
  if(h.k==='fp'){o.r=((o.r||0)+90)%360;applyFpEnds(g.ends);}else o.r=((o.r||0)+90)%360;changed();}
@@ -1267,7 +1317,17 @@ function drawSilkExtras(ctx,sideFilter,colOf){ctx.lineCap='round';for(const t of
 function autoPlace(all){snap();const F=P.pcb.fps,m=3,gap=2.2;const list=P.sch.parts.filter(p=>!isPow(p)&&F[p.id]).filter(p=>{if(all)return true;const b=fpBB(p,F[p.id]);return b[0]<0||b[1]<0||b[2]>P.pcb.w||b[3]>P.pcb.h;});
  list.sort((a,b)=>{const A=fpOf(a).bb,Bb=fpOf(b).bb;return (Bb[3]-Bb[1])-(A[3]-A[1]);});
  const taken=all?[]:P.sch.parts.filter(p=>!isPow(p)&&F[p.id]&&!list.includes(p)).map(p=>fpBB(p,F[p.id]));
- let x=m,y=m,row=0;for(const p of list){const rec=F[p.id];rec.r=0;rec.side=rec.side||'F';const b=fpOf(p).bb,w=b[2]-b[0],h=b[3]-b[1];let ok=false,tries=0;
+ for(const h of P.pcb.holes){const q=h.d/2+1.6-gap;taken.push([h.x-q,h.y-q,h.x+q,h.y+q]);}
+ // Stecker zuerst an die Ränder, Kabeleinführung nach außen
+ {const cn=list.filter(p=>CONNDIR[fpBase(p)]),cur={t:3,b:3,l:3,r:3},E=['t','b','l','r'],WANT={t:[0,-1],b:[0,1],l:[-1,0],r:[1,0]};let ei=0;
+  for(const p of cn){const rec=F[p.id],d0=CONNDIR[fpBase(p)];rec.side='F';let placed=false;
+   for(let k=0;k<4&&!placed;k++){const e=E[(ei+k)%4],w=WANT[e];for(const r of [0,90,180,270]){const t={x:0,y:0,r,side:'F'},a=xf(t,0,0),c=xf(t,d0[0],d0[1]);if(Math.round(c[0]-a[0])===w[0]&&Math.round(c[1]-a[1])===w[1]){rec.r=r;break;}}
+    rec.x=0;rec.y=0;const b=fpBB(p,rec),bw=b[2]-b[0],bh=b[3]-b[1],ed=/^USBC/.test(fpBase(p))?0:0.8,hz=e==='t'||e==='b',len=hz?bw:bh,lim=hz?P.pcb.w-3:P.pcb.h-3;
+    while(!placed&&cur[e]+len<=lim){let x,y;if(hz){x=cur[e]-b[0];y=e==='t'?ed-b[1]:P.pcb.h-ed-b[3];}else{y=cur[e]-b[1];x=e==='l'?ed-b[0]:P.pcb.w-ed-b[2];}
+     const box=[b[0]+x,b[1]+y,b[2]+x,b[3]+y];if(taken.some(t=>box[0]<t[2]+gap&&box[2]>t[0]-gap&&box[1]<t[3]+gap&&box[3]>t[1]-gap)){cur[e]+=0.635;continue;}
+     rec.x=r3(x);rec.y=r3(y);taken.push(fpBB(p,rec));cur[e]+=len+gap;placed=true;}}
+   if(placed)list.splice(list.indexOf(p),1);}}
+ let x=m,y=m,row=0,nAll=list.length;for(const p of list){const rec=F[p.id];rec.r=0;rec.side=rec.side||'F';const b=fpOf(p).bb,w=b[2]-b[0],h=b[3]-b[1];let ok=false,tries=0;
   while(!ok&&tries<400){if(x+w>P.pcb.w-m&&x>m){x=m;y+=row+gap;row=0;}const box=[x,y,x+w,y+h];ok=!taken.some(t=>box[0]<t[2]+gap&&box[2]>t[0]-gap&&box[1]<t[3]+gap&&box[3]>t[1]-gap);if(!ok){x+=1.27;tries++;}}
   rec.x=r3(snapTo(x-b[0],0.635));rec.y=r3(snapTo(y-b[1],0.635));taken.push(fpBB(p,rec));x+=w+gap;row=Math.max(row,h);}
  changed();fitP();toast(list.length?list.length+' Bauteile angeordnet':'Alle Bauteile liegen bereits auf der Platine');}
@@ -1362,11 +1422,12 @@ function drawBody(x,p,rec){const f=fpOf(p),k=f.name,a=fpKey(p).split('/')[0].spl
 function pvPanel(){return `<div class="ph"><b>Vorschau</b><span>${de(P.pcb.w,1)} × ${de(P.pcb.h,1)} mm</span></div><div class="pg">`+F('Lackfarbe','pcb.mask',P.pcb.mask,{sel:Object.entries(MASK).map(([k,v])=>[k,v[1]])})+F('Oberfläche','pcb.finish',P.pcb.finish,{sel:Object.entries(FIN).map(([k,v])=>[k,v[1]])})+`</div><p class="note">Echte 3D-Ansicht: mit einem Finger drehen, mit zwei Fingern zoomen und verschieben, doppelt tippen für die Ausgangsansicht. Am Computer: ziehen und Mausrad. Bauteile sind vereinfachte Modelle mit ungefähr echten Höhen.</p>`;}
 
 /* ================= PRÜFEN ================= */
-function renderCheck(){const N=nl(),C=conn(),E=erc(P,N),D=drc(P,N,C),all=[...E,...D],ne=all.filter(e=>e.lv==='err').length,nw=all.filter(e=>e.lv==='warn').length;
+function renderCheck(){const N=nl(),C=conn(),E=erc(P,N),D=drc(P,N,C),nc=new Set(D.filter(e=>e.conn&&/drehen$/.test(e.msg)).map(e=>e.conn)).size,all=[...E,...D],ne=all.filter(e=>e.lv==='err').length,nw=all.filter(e=>e.lv==='warn').length;
  const li=list=>list.length?`<ul class="iss">${list.map(e=>`<li class="${e.lv}"><button data-j="${all.indexOf(e)}"><i>${e.lv==='err'?'Fehler':e.lv==='warn'?'Warnung':'Hinweis'}</i><span>${esc(e.msg)}</span><small>${de(e.x,1)} · ${de(e.y,1)}</small></button></li>`).join('')}</ul>`:'<div class="empty">Alles in Ordnung.</div>';
  $('#chk').innerHTML=`<h2>${ne?ne+' Fehler müssen behoben werden':nw?'Keine Fehler, '+nw+' Warnung'+(nw>1?'en':''):'Bereit für die Fertigung'}</h2><p class="lead">Elektrische Prüfung (ERC) des Schaltplans und Entwurfsprüfung (DRC) der Platine mit Abstand ${de(P.pcb.rules.clr)} mm. Antippen springt zur Stelle.</p>
  <div class="sum"><div><b style="color:var(--err)">${ne}</b><span>Fehler</span></div><div><b style="color:var(--warn)">${nw}</b><span>Warnungen</span></div><div><b>${C.open}</b><span>offene Verbindungen</span></div><div><b>${N.nets.filter(n=>n.nodes.length>1).length}</b><span>Netze</span></div></div>
- <div class="cols"><div class="card"><h3>Schaltplan (ERC)</h3><p>Offene Pins, lose Leitungsenden, doppelte Bezeichner.</p>${li(E)}</div><div class="card"><h3>Platine (DRC)</h3><p>Abstände, Kurzschlüsse, Rand, unverlegte Verbindungen.</p>${li(D)}</div></div>`;
+ <div class="cols"><div class="card"><h3>Schaltplan (ERC)</h3><p>Offene Pins, lose Leitungsenden, doppelte Bezeichner.</p>${li(E)}</div><div class="card"><h3>Platine (DRC)</h3><p>Abstände, Kurzschlüsse, Rand, Bauteil-Kollisionen, Steckerausrichtung, unverlegte Verbindungen.</p>${nc?`<div class="br"><button class="btn" id="fixConn">${nc} Stecker zum Rand drehen</button></div>`:''}${li(D)}</div></div>`;
+ {const fb=$('#fixConn');if(fb)fb.onclick=()=>{snap();const d=fixConnectors(P,{rip:1});changed();renderCheck();toast(d.length?d.join(', ')+' gedreht – Leiterbahnen daran bitte neu verlegen':'Nichts zu drehen');};}
  $$('#chk [data-j]').forEach(b=>b.onclick=()=>{const e=all[+b.dataset.j];ST.marks=[e];if(e.v==='sch'&&e.sh!==undefined&&e.sh!==ST.sheet){ST.sheet=e.sh;renderSheets();}go(e.v);const V=e.v==='sch'?VS:VP,cv=e.v==='sch'?cs:cp;setTimeout(()=>{V.s=Math.max(V.s,e.v==='sch'?9:18);const r=cv.getBoundingClientRect();V.x=e.x-r.width/2/V.s;V.y=e.y-r.height/2/V.s;req();},30);});}
 
 /* ================= EXPORT ================= */
