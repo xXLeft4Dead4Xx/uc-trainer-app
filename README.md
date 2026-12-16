@@ -6,3 +6,6 @@ Eigene Lern-App im Unterordner `lernen/`: PDFs und Fotos hochladen → KI-Zusamm
 
 ## PCB-Werkstatt (`/pcb/`)
 Schaltplan- und Platinen-Editor fürs iPad: Bauteile platzieren, Leiterbahnen von Hand oder per Autorouter verlegen, Masseflächen, ERC/DRC, Gerber-, Bohr-, Stücklisten- und Gehäuse-Export, eigene Bauteile und Footprints. Läuft offline und lässt sich als App installieren. Aufruf: https://xxleft4dead4xx.github.io/uc-trainer-app/pcb/
+
+## Baugruppen Trockenregal (`/baugruppen/`)
+Baugruppen-Verwaltung fürs Filament-Trockenregal: jede Baugruppe mit QR-Code, Stückliste, Plänen, Status und Verlauf. QR-Etiketten als A4-PDF, Sicherung als JSON-Datei zum Abgleich zwischen Geräten. Läuft offline und lässt sich als App installieren. Aufruf: https://xxleft4dead4xx.github.io/uc-trainer-app/baugruppen/

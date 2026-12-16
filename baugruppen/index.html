@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baugruppen Trockenregal</title>
+<script>window.__STANDALONE=true;window.__VERSION="202612161950";window.__VER=202612161950;</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#1d2428">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="Werkstatt-App, die jede Baugruppe eines Filament-Trockenregals mit einem eigenen QR-Code verwaltet. Scannt man den Code, öffnet sich die Baugruppe mit Stückliste, Schaltplänen, Zeichnungen, Status, Dateien und Verlauf. Man kann Baugruppen anlegen, Stücklisten bearbeiten oder als CSV einfügen und QR-Etiketten als PDF zum Drucken erzeugen. Ähnlich einer kleinen Inventar- oder Asset-Verwaltung mit Etikettendruck.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121619);--ink:light-dark(#15191c,#e8ecef);--mut:light-dark(#5b666e,#9aa6ae);--line:light-dark(#dde2e5,#2b3338);--alu:light-dark(#eef1f3,#1b2125);--top:#1d2428;--acc:#ff6a00;--acc-ink:light-dark(#c24f00,#ff8a3a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,6vw,50px)}h2{font-size:28px}h3{font-size:20px}
+a{color:var(--acc-ink)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+header{background:var(--top);color:#eef2f4;padding:22px 0 26px}
+header .wrap{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end;justify-content:space-between}
+header p{margin:6px 0 0;color:#aeb9c0;max-width:60ch}
+header a.home{color:inherit;text-decoration:none}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1a0d00}
+header button{background:#2b353a;border-color:#3b474e;color:#eef2f4}header button.pri{background:var(--acc);color:#1a0d00}
+button.ghost{border-color:transparent;background:transparent}
+button.del{color:#d23a3a}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible,.card:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{font:16px Barlow,sans-serif;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:110px;resize:vertical}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+#find{max-width:340px;background:#11171a;border-color:#3b474e;color:#fff}
+#find::placeholder{color:#8e9aa2}
+main{padding:24px 0 60px}
+.note{color:var(--mut);font-size:14px}
+.msg{padding:10px 14px;border-radius:8px;background:var(--alu);margin-bottom:16px}
+.msg:empty{display:none}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px;padding:3px 10px;border-radius:99px;background:var(--alu);white-space:nowrap}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.filters button{min-height:36px;font-size:14px;border-radius:99px;padding:0 12px}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px}
+.card{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;padding:14px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:inherit;border-top:6px solid var(--c,#999);background:var(--bg)}
+.card:hover{background:var(--alu)}
+.card .qr{width:96px;height:96px;background:#fff;border-radius:6px;padding:4px}
+.card b{font-family:"Barlow Semi Condensed",sans-serif;font-size:21px;line-height:1.1;display:block;margin:2px 0 6px}
+.code{font-family:"Barlow Semi Condensed",sans-serif;font-weight:700;letter-spacing:.02em;color:var(--mut);font-size:15px}
+.card p{margin:6px 0 0;font-size:14px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* Detail */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:24px;align-items:start;margin-bottom:22px}
+.hero .qrbox{background:#fff;border-radius:12px;padding:12px;border:1px solid var(--line);text-align:center;color:#15191c}
+.hero .qrbox svg{width:100%;height:auto;display:block}
+.hero .qrbox small{display:block;font-size:13px;overflow-wrap:anywhere;color:#5b666e}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px;margin:16px 0}
+.facts div{border-left:3px solid var(--line);padding-left:10px}
+.facts span{display:block;font-size:13px;color:var(--mut)}
+.facts strong{font-size:17px}
+.stat{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.stat select{width:auto;font-weight:600}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin:8px 0 18px;overflow-x:auto}
+.tabs button{border:0;border-radius:8px 8px 0 0;background:transparent;flex:none;color:var(--mut)}
+.tabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--acc)}
+.hint{background:light-dark(#fff4ea,#2a1c10);border-left:4px solid var(--acc);padding:10px 14px;border-radius:0 8px 8px 0;margin:0 0 16px;white-space:pre-wrap}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{overflow-wrap:anywhere;text-align:start;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n{text-align:end;white-space:nowrap}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--alu)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.gal figure{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.gal img{width:100%;display:block;cursor:zoom-in}
+.gal figcaption{padding:8px 12px;font-size:14px;background:var(--bg);color:var(--ink)}
+.files li{margin:6px 0}
+.log{list-style:none;padding:0;margin:0}
+.log li{padding:10px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px}
+.log time{color:var(--mut);font-size:14px}
+dialog{border:0;border-radius:14px;padding:0;width:min(640px,96vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+dialog form{padding:20px}
+dialog .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 12px}
+dialog .act{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:18px}
+#zoom{width:min(1400px,98vw)}#zoom img{width:100%;display:block;background:#fff}
+/* Etiketten */
+.lbls{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:16px}
+.lbl{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px}
+.lbl input[type=checkbox]{width:24px;height:24px;min-height:0;flex:none}
+.lbl input[type=number]{width:72px;flex:none}
+.lbl .prev{background:#fff;color:#111;border:1px dashed #999;display:flex;gap:6px;align-items:center;padding:4px;width:190px;height:80px;flex:none}
+.lbl .prev svg{height:100%;width:auto;flex:none}
+.lbl .prev div{font:600 11px/1.15 Barlow,sans-serif;overflow:hidden}
+.lbl .prev b{display:block;font-size:14px}
+.empty{padding:40px 0;text-align:center;color:var(--mut)}
+@media(max-width:720px){.hero{grid-template-columns:minmax(0,1fr)}.hero .qrbox{max-width:220px}.log li{grid-template-columns:minmax(0,1fr);gap:2px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+.upd{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;background:var(--top);color:#fff;padding:10px 12px 10px 18px;border-radius:12px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 30px #0006;max-width:94vw}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--top);color:#fff;padding:10px 16px;border-radius:10px;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}#toast.on{opacity:1}
+.box{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 16px;max-width:760px}.box h3{margin-bottom:6px}
+@media print{header,.bar,.tabs,button{display:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="wrap">
+ <div><a class="home" href="#start"><h1>Baugruppen</h1></a><p>Filament-Trockenregal. Jede Baugruppe hat einen QR-Code. Scannen öffnet hier ihre Stückliste, Pläne, Status und Verlauf.</p></div>
+ <div class="bar">
+  <input id="find" type="search" placeholder="Code oder Name, z. B. LP-01" aria-label="Baugruppe suchen">
+  <button id="bNew" class="pri" type="button">Neue Baugruppe</button>
+  <button id="bLbl" type="button">QR-Etiketten</button>
+  <button id="bDat" type="button">Daten und Updates</button>
+ </div>
+</div></header>
+<main><div class="wrap">
+ <div id="msg" class="msg" role="status">Baugruppen werden geladen …</div>
+ <div id="view"></div>
+ <p class="note" id="foot" style="margin-top:40px"></p>
+</div></main>
+
+<dialog id="dEdit"><form id="fEdit">
+ <h2 id="dEditT">Baugruppe bearbeiten</h2>
+ <div class="row">
+  <div><label for="eCode">Code (für den QR-Code)</label><input id="eCode" required pattern="[A-Za-z0-9\-]{2,24}" placeholder="LP-02"></div>
+  <div><label for="eVer">Version / Stand</label><input id="eVer" placeholder="V0.3"></div>
+ </div>
+ <label for="eName">Name</label><input id="eName" required>
+ <div class="row">
+  <div><label for="eKat">Kategorie</label><select id="eKat"><option>Elektronik</option><option>Elektrik</option><option>Mechanik</option><option>Software</option><option>Sonstiges</option></select></div>
+  <div><label for="eStat">Status</label><select id="eStat"></select></div>
+ </div>
+ <label for="eOrt">Einbauort</label><input id="eOrt">
+ <label for="eKurz">Kurzbeschreibung</label><textarea id="eKurz"></textarea>
+ <label for="eHin">Wichtige Hinweise</label><textarea id="eHin"></textarea>
+ <label for="eDat">Dateien und Speicherorte (eine pro Zeile)</label><textarea id="eDat"></textarea>
+ <div class="act"><button type="button" class="del" id="eDel">Löschen</button><button type="button" id="eCancel">Abbrechen</button><button class="pri">Speichern</button></div>
+</form></dialog>
+
+<dialog id="dRow"><form id="fRow">
+ <h2 id="dRowT">Stücklisten-Zeile</h2>
+ <div class="row">
+  <div><label for="rMenge">Menge</label><input id="rMenge"></div>
+  <div><label for="rBez">Bezeichner</label><input id="rBez" placeholder="R1, R2"></div>
+ </div>
+ <label for="rTeil">Teil / Wert</label><input id="rTeil" required>
+ <label for="rBau">Bauform / Gruppe</label><input id="rBau">
+ <div class="row">
+  <div><label for="rPreis">Preis</label><input id="rPreis"></div>
+  <div><label for="rQuelle">Bezugsquelle</label><input id="rQuelle"></div>
+ </div>
+ <label for="rLink">Link (https://…)</label><input id="rLink" type="url">
+ <label for="rHin">Hinweis</label><input id="rHin">
+ <div class="act"><button type="button" class="del" id="rDel">Zeile löschen</button><button type="button" id="rCancel">Abbrechen</button><button class="pri">Übernehmen</button></div>
+</form></dialog>
+
+<dialog id="dCsv"><form id="fCsv">
+ <h2>Stückliste aus CSV einfügen</h2>
+ <p class="note">Füge den Inhalt einer Stücklisten-CSV ein, zum Beispiel aus der PCB-Werkstatt (Spalten Comment, Designator, Footprint, Anzahl). Die erste Zeile mit den Spaltennamen wird erkannt.</p>
+ <textarea id="cTxt" style="min-height:200px" placeholder='"Comment","Designator","Footprint","LCSC","Anzahl"'></textarea>
+ <label><input type="checkbox" id="cRep" style="width:auto;min-height:0"> Bisherige Stückliste ersetzen (sonst anhängen)</label>
+ <div class="act"><button type="button" id="cCancel">Abbrechen</button><button class="pri">Einfügen</button></div>
+</form></dialog>
+
+<input type="file" id="impFile" accept=".json,application/json" hidden>
+<div id="toast" role="status"></div>
+<dialog id="zoom"><form method="dialog"><img id="zImg" alt=""><div class="act" style="padding:0 16px 16px"><button>Schließen</button></div></form></dialog>
+
+<script src="qrcode.js"></script>
+<script>
+{
+// ===== Einstellungen =====
+const APP_URL=location.origin+location.pathname.replace(/index\.html$/,''); // Adresse dieser App; der QR-Code enthält APP_URL + '#' + code
+const KEY='baugruppen-v1';
+const STATUS=[['Idee','#9aa3aa'],['Geplant','#7b8ea3'],['In Konstruktion','#2f7cff'],['Bestellt','#9b5cff'],['Im Aufbau','#f5b301'],['Im Test','#ff6a00'],['Fertig','#22b35e'],['Defekt','#e5383b']];
+const SC=Object.fromEntries(STATUS);
+
+// ===== Hilfen =====
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slug=c=>String(c||'').toLowerCase().replace(/[^a-z0-9-]/g,'');
+const fmt=t=>{try{return new Date(t).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'})}catch(e){return ''}};
+const url=c=>APP_URL+'#'+slug(c);
+const msg=(t)=>{$('msg').textContent=t||''};
+function qrMatrix(text){const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount(),m=[];for(let r=0;r<n;r++){m.push([]);for(let c=0;c<n;c++)m[r].push(q.isDark(r,c))}return m}
+function qrSvg(text){const m=qrMatrix(text),n=m.length,b=2;let p='';m.forEach((row,r)=>row.forEach((d,c)=>{if(d)p+=`M${c+b} ${r+b}h1v1h-1z`}));
+ return `<svg viewBox="0 0 ${n+2*b} ${n+2*b}" role="img" aria-label="QR-Code" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#000"/></svg>`}
+const chip=s=>`<span class="chip"><i style="background:${SC[s]||'#999'}"></i>${esc(s)}</span>`;
+
+// ===== Zustand =====
+let ready=false;
+let items=new Map();            // id -> Daten
+let filter='Alle',tab='bom',bomQ='',editRow=-1;
+const cur=()=>{const h=location.hash.slice(1);return h&&h!=='start'&&h!=='etiketten'&&h!=='daten'?h:null};
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)};
+
+// ===== Ansicht: Liste =====
+function renderList(){
+ const q=$('find').value.trim().toLowerCase();
+ const all=[...items.entries()].sort((a,b)=>(a[1].ordnung??99)-(b[1].ordnung??99)||a[0].localeCompare(b[0]));
+ const counts={};all.forEach(([,d])=>counts[d.status]=(counts[d.status]||0)+1);
+ const list=all.filter(([id,d])=>(filter==='Alle'||d.status===filter)&&(!q||(id+' '+d.code+' '+d.name+' '+d.kategorie).toLowerCase().includes(q)));
+ const fb=['Alle',...STATUS.map(s=>s[0]).filter(s=>counts[s])].map(s=>`<button type="button" data-f="${esc(s)}" aria-pressed="${s===filter}">${esc(s)}${s==='Alle'?' ('+all.length+')':' ('+counts[s]+')'}</button>`).join('');
+ $('view').innerHTML=`<div class="filters">${fb}</div>`+(list.length?`<div class="grid">${list.map(([id,d])=>`<a class="card" href="#${esc(id)}" style="--c:${SC[d.status]||'#999'}"><div class="qr">${qrSvg(url(d.code||id))}</div><div><span class="code">${esc(d.code)}${d.version?' · '+esc(d.version):''}</span><b>${esc(d.name)}</b>${chip(d.status)}<p>${esc(d.kurz)}</p></div></a>`).join('')}</div>`:`<p class="empty">${ready?'Keine Baugruppe gefunden.':''}</p>`);
+ $('view').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;renderList()});
+}
+
+// ===== Ansicht: Detail =====
+function renderDetail(id){
+ const d=items.get(id);
+ if(!d){$('view').innerHTML=`<p class="empty">${ready?'Zu diesem Code gibt es keine Baugruppe: '+esc(id.toUpperCase())+'. <a href="#start">Zur Übersicht</a>':'Wird geladen …'}</p>`;return}
+ const bom=d.bom||[],bilder=d.bilder||[],dat=d.dateien||[],log=d.log||[];
+ const tabs=[['bom','Stückliste ('+bom.length+')'],['bilder','Pläne und Bilder ('+bilder.length+')'],['dateien','Dateien ('+dat.length+')'],['log','Verlauf ('+log.length+')']];
+ $('view').innerHTML=`
+ <p class="note"><a href="#start">← Alle Baugruppen</a></p>
+ <div class="hero"><div>
+  <span class="code">${esc(d.code)} · ${esc(d.kategorie)}</span>
+  <h1 style="margin:4px 0 10px">${esc(d.name)}</h1>
+  <div class="stat"><label for="sSel" style="margin:0">Status</label><select id="sSel">${STATUS.map(s=>`<option ${s[0]===d.status?'selected':''}>${s[0]}</option>`).join('')}</select>${chip(d.status)}</div>
+  <div class="facts"><div><span>Version / Stand</span><strong>${esc(d.version||'–')}</strong></div><div><span>Einbauort</span><strong>${esc(d.ort||'–')}</strong></div><div><span>Teile in der Stückliste</span><strong>${bom.length}</strong></div><div><span>Zuletzt geändert</span><strong>${esc(fmt(d.geaendert))}</strong></div></div>
+  <p style="max-width:70ch">${esc(d.kurz)}</p>
+  <div class="bar"><button type="button" id="bEdit">Daten bearbeiten</button><button type="button" id="bDup">Duplizieren</button><button type="button" id="bOne">Etikett als PDF</button></div>
+ </div>
+ <div class="qrbox">${qrSvg(url(d.code||id))}<strong>${esc(d.code)}</strong><small>${esc(url(d.code||id))}</small></div></div>
+ ${d.hinweise?`<div class="hint">${esc(d.hinweise)}</div>`:''}
+ <div class="tabs" role="tablist">${tabs.map(t=>`<button type="button" role="tab" data-t="${t[0]}" aria-selected="${t[0]===tab}">${esc(t[1])}</button>`).join('')}</div>
+ <div id="tabBody"></div>`;
+ $('sSel').onchange=e=>setStatus(id,e.target.value);
+ $('bEdit').onclick=()=>openEdit(id);
+ $('bDup').onclick=()=>openEdit(id,true);
+ $('bOne').onclick=()=>labelsPdf([[id,1]],'gross');
+ $('view').querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderDetail(id)});
+ renderTab(id,d);
+}
+function renderTab(id,d){
+ const el=$('tabBody');
+ if(tab==='bom'){
+  const bom=d.bom||[];const q=bomQ.toLowerCase();
+  const hasP=bom.some(r=>r.preis||r.quelle),hasB=bom.some(r=>r.bez),hasH=bom.some(r=>r.hinweis);
+  const rows=bom.map((r,i)=>[r,i]).filter(([r])=>!q||Object.values(r).join(' ').toLowerCase().includes(q));
+  el.innerHTML=`<div class="bar" style="margin-bottom:12px"><input id="bomQ" type="search" placeholder="In der Stückliste suchen" style="max-width:300px" value="${esc(bomQ)}" aria-label="In der Stückliste suchen"><button type="button" id="bAdd">Zeile hinzufügen</button><button type="button" id="bCsv">CSV einfügen</button><button type="button" id="bCsvOut">Als CSV speichern</button></div>
+  ${bom.length?`<table class="stack"><thead><tr><th>Menge</th><th>Teil</th>${hasB?'<th>Bezeichner</th>':''}<th>Bauform / Gruppe</th>${hasP?'<th>Preis</th><th>Bezug</th>':hasH?'<th>Hinweis</th>':''}</tr></thead><tbody>${rows.map(([r,i])=>`<tr data-i="${i}" tabindex="0"><td class="n">${esc(r.menge)}</td><td><b>${esc(r.teil)}</b>${hasP&&r.hinweis&&r.hinweis!==r.teil?`<br><span class="note">${esc(r.hinweis)}</span>`:''}</td>${hasB?`<td>${esc(r.bez)}</td>`:''}<td>${esc(r.bauform)}</td>${hasP?`<td class="n">${esc(r.preis)}</td><td>${/^https:\/\//.test(r.link||'')?`<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.quelle||'Link')}</a>`:esc(r.quelle)}</td>`:hasH?`<td>${esc(r.hinweis)}</td>`:''}</tr>`).join('')}</tbody></table><p class="note">Zeile antippen zum Bearbeiten.</p>`:'<p class="empty">Noch keine Stückliste. Füge Zeilen hinzu oder eine CSV ein.</p>'}`;
+  const bq=$('bomQ');bq.oninput=()=>{bomQ=bq.value;const p=bq.selectionStart;renderTab(id,items.get(id));const n=$('bomQ');n.focus();n.setSelectionRange(p,p)};
+  $('bAdd').onclick=()=>openRow(id,-1);
+  $('bCsv').onclick=()=>{$('cTxt').value='';$('cRep').checked=false;$('dCsv').dataset.id=id;$('dCsv').showModal()};
+  $('bCsvOut').onclick=()=>saveCsv(d);
+  el.querySelectorAll('tr[data-i]').forEach(tr=>{tr.onclick=e=>{if(e.target.closest('a'))return;openRow(id,+tr.dataset.i)};tr.onkeydown=e=>{if(e.key==='Enter')openRow(id,+tr.dataset.i)}});
+ }else if(tab==='bilder'){
+  const b=d.bilder||[];
+  el.innerHTML=b.length?`<div class="gal">${b.map((x,i)=>`<figure><img src="${esc(x.src)}" alt="${esc(x.titel)}" loading="lazy" data-i="${i}"><figcaption>${esc(x.titel)}</figcaption></figure>`).join('')}</div>`:'<p class="empty">Für diese Baugruppe sind noch keine Pläne oder Bilder hinterlegt.</p>';
+  el.querySelectorAll('img').forEach(im=>im.onclick=()=>{$('zImg').src=im.src;$('zImg').alt=im.alt;$('zoom').showModal()});
+ }else if(tab==='dateien'){
+  const f=d.dateien||[];
+  el.innerHTML=(f.length?`<ul class="files">${f.map(x=>`<li><code>${esc(x)}</code></li>`).join('')}</ul>`:'<p class="empty">Keine Dateien eingetragen.</p>')+'<p class="note">Pfade beginnend mit „trockenregal/“ liegen im Projektordner. Ändern über „Daten bearbeiten“.</p>';
+ }else{
+  const log=[...(d.log||[])].reverse();
+  el.innerHTML=`<form id="fLog" class="bar" style="margin-bottom:12px"><input id="lTxt" placeholder="Notiz, z. B. Platine bestückt, Fehler an Kanal 3" style="flex:1 1 280px" aria-label="Neue Notiz"><button class="pri">Eintragen</button></form><ul class="log">${log.map(l=>`<li><time>${esc(fmt(l.t))}</time><span>${esc(l.text)}</span></li>`).join('')}</ul>`;
+  $('fLog').onsubmit=async e=>{e.preventDefault();const t=$('lTxt').value.trim();if(!t)return;const ok=await save(id,{log:[...(items.get(id).log||[]),{t:new Date().toISOString(),text:t}]});if(ok)$('lTxt').value=''};
+ }
+}
+
+// ===== Speichern =====
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(items)));return true}catch(e){msg('Speichern im Gerät fehlgeschlagen. Ist der Speicher voll? Exportiere eine Sicherung.');return false}}
+async function save(id,patch,isNew){
+ const d=isNew?{...patch}:{...items.get(id),...patch};d.geaendert=new Date().toISOString();
+ items.set(id,d);const ok=persist();if(ok){msg('');if(!document.querySelector('dialog[open]'))route()}return ok;
+}
+function setStatus(id,s){const d=items.get(id);if(d.status===s)return;save(id,{status:s,log:[...(d.log||[]),{t:new Date().toISOString(),text:'Status: '+d.status+' → '+s}]})}
+
+// ===== Dialog Baugruppe =====
+$('eStat').innerHTML=STATUS.map(s=>`<option>${s[0]}</option>`).join('');
+function openEdit(id,dup){
+ const d=id?items.get(id):null,f=$('dEdit');
+ f.dataset.id=dup?'':(id||'');
+ $('dEditT').textContent=dup?'Baugruppe duplizieren':d?'Baugruppe bearbeiten':'Neue Baugruppe';
+ $('eCode').value=dup?nextCode(d.code):d?d.code:'';$('eCode').readOnly=!!(d&&!dup);
+ $('eName').value=d?d.name+(dup?' (Kopie)':''):'';$('eVer').value=d?.version||'';$('eKat').value=d?.kategorie||'Elektronik';
+ $('eStat').value=dup?'Geplant':d?.status||'Idee';$('eOrt').value=d?.ort||'';$('eKurz').value=d?.kurz||'';$('eHin').value=d?.hinweise||'';$('eDat').value=(d?.dateien||[]).join('\n');
+ $('eDel').hidden=!d||dup;f.showModal();
+}
+function nextCode(c){const m=/^(.*?)(\d+)$/.exec(c||'');if(!m)return (c||'BG')+'-2';let n=+m[2];let k;do{n++;k=m[1]+String(n).padStart(m[2].length,'0')}while(items.has(slug(k)));return k}
+$('eCancel').onclick=()=>$('dEdit').close();
+$('fEdit').onsubmit=async e=>{
+ e.preventDefault();const f=$('dEdit'),old=f.dataset.id;const code=$('eCode').value.trim().toUpperCase(),id=old||slug(code);
+ if(!old&&items.has(id)){$('eCode').setCustomValidity('Diesen Code gibt es schon.');$('eCode').reportValidity();$('eCode').setCustomValidity('');return}
+ const p={code,name:$('eName').value.trim(),version:$('eVer').value.trim(),kategorie:$('eKat').value,status:$('eStat').value,ort:$('eOrt').value.trim(),kurz:$('eKurz').value.trim(),hinweise:$('eHin').value.trim(),dateien:$('eDat').value.split('\n').map(s=>s.trim()).filter(Boolean)};
+ let ok;
+ if(old){const d=items.get(old);const l=[...(d.log||[])];if(d.status!==p.status)l.push({t:new Date().toISOString(),text:'Status: '+d.status+' → '+p.status});ok=await save(old,{...p,log:l})}
+ else{const src=$('dEditT').textContent.includes('duplizieren')?items.get(cur()):null;const now=new Date().toISOString();
+  ok=await save(id,{...p,bom:src?structuredClone(src.bom||[]):[],bilder:src?structuredClone(src.bilder||[]):[],ordnung:items.size+1,erstellt:now,log:[{t:now,text:src?'Angelegt als Kopie von '+src.code:'Baugruppe angelegt'}]},true)}
+ if(ok){f.close();if(!old)location.hash=id}
+};
+$('eDel').onclick=async()=>{
+ const id=$('dEdit').dataset.id,d=items.get(id);const b=$('eDel');
+ if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Wirklich löschen? Nochmal tippen';setTimeout(()=>{b.dataset.sure='';b.textContent='Löschen'},4000);return}
+ b.dataset.sure='';b.textContent='Löschen';
+ items.delete(id);persist();$('dEdit').close();location.hash='start'
+};
+
+// ===== Dialog Stücklisten-Zeile =====
+function openRow(id,i){
+ const r=i>=0?items.get(id).bom[i]:{};editRow=i;$('dRow').dataset.id=id;
+ $('dRowT').textContent=i>=0?'Zeile bearbeiten':'Neue Zeile';
+ [['rMenge','menge'],['rBez','bez'],['rTeil','teil'],['rBau','bauform'],['rPreis','preis'],['rQuelle','quelle'],['rLink','link'],['rHin','hinweis']].forEach(([k,f])=>$(k).value=r[f]??'');
+ $('rDel').hidden=i<0;$('dRow').showModal();
+}
+$('rCancel').onclick=()=>$('dRow').close();
+$('fRow').onsubmit=async e=>{e.preventDefault();const id=$('dRow').dataset.id,bom=structuredClone(items.get(id).bom||[]);
+ const r={menge:$('rMenge').value.trim(),bez:$('rBez').value.trim(),teil:$('rTeil').value.trim(),bauform:$('rBau').value.trim(),preis:$('rPreis').value.trim(),quelle:$('rQuelle').value.trim(),link:$('rLink').value.trim(),hinweis:$('rHin').value.trim()};
+ if(editRow>=0)bom[editRow]=r;else bom.push(r);if(await save(id,{bom}))$('dRow').close()};
+$('rDel').onclick=async()=>{const id=$('dRow').dataset.id,bom=structuredClone(items.get(id).bom||[]);bom.splice(editRow,1);if(await save(id,{bom}))$('dRow').close()};
+
+// ===== CSV =====
+function parseCsv(t){const rows=[];let row=[],f='',q=false;const sep=(t.split('\n')[0].match(/;/g)||[]).length>(t.split('\n')[0].match(/,/g)||[]).length?';':',';
+ for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===sep){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
+ if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
+$('cCancel').onclick=()=>$('dCsv').close();
+$('fCsv').onsubmit=async e=>{e.preventDefault();const id=$('dCsv').dataset.id;const rows=parseCsv($('cTxt').value.trim());if(!rows.length)return;
+ const h=rows[0].map(x=>x.toLowerCase().trim());const ix=(...n)=>h.findIndex(x=>n.some(k=>x.includes(k)));
+ let iT=ix('comment','wert','value','teil','name'),iB=ix('designator','bezeich','referenz','ref'),iF=ix('footprint','bauform','package'),iM=ix('anzahl','menge','qty','quantity');
+ let body=rows.slice(1);if(iT<0&&iB<0&&iF<0&&iM<0){body=rows;iT=0;iB=1;iF=2;iM=3}
+ const add=body.map(r=>({menge:(r[iM]??'').trim(),teil:(r[iT]??'').trim(),bez:(r[iB]??'').trim(),bauform:(r[iF]??'').trim(),hinweis:''})).filter(r=>r.teil||r.bez);
+ const bom=$('cRep').checked?add:[...structuredClone(items.get(id).bom||[]),...add];
+ const d=items.get(id);if(await save(id,{bom,log:[...(d.log||[]),{t:new Date().toISOString(),text:add.length+' Stücklisten-Zeilen aus CSV '+($('cRep').checked?'übernommen (ersetzt)':'angehängt')}]})){$('dCsv').close();tab='bom'}};
+async function saveCsv(d){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const t=['Menge;Teil;Bezeichner;Bauform;Preis;Quelle;Link;Hinweis',...(d.bom||[]).map(r=>[r.menge,r.teil,r.bez,r.bauform,r.preis,r.quelle,r.link,r.hinweis].map(q).join(';'))].join('\r\n');
+ await offer(d.code+'_Stueckliste.csv','﻿'+t)}
+function offer(name,data){
+ const blob=data instanceof Blob?data:new Blob([data],{type:name.endsWith('.csv')?'text/csv':name.endsWith('.json')?'application/json':'application/octet-stream'});
+ const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);msg('');toast('Datei gespeichert: '+name);
+}
+
+// ===== Daten und Updates =====
+function renderData(){
+ const n=items.size,last=[...items.values()].map(d=>d.geaendert||'').sort().pop();
+ $('view').innerHTML=`<p class="note"><a href="#start">← Alle Baugruppen</a></p><h2 style="margin-bottom:14px">Daten und Updates</h2>
+ <div class="box"><h3>Wo liegen meine Daten?</h3><p>Die ${n} Baugruppen sind <b>nur auf diesem Gerät</b> gespeichert (im Browser-Speicher der App). Andere Geräte sehen deine Änderungen erst, wenn du hier eine Sicherung exportierst und dort importierst. Letzte Änderung: ${esc(fmt(last)||'–')}.</p>
+ <div class="bar"><button type="button" class="pri" id="dExp">Sicherung exportieren</button><button type="button" id="dImp">Sicherung importieren</button></div>
+ <p class="note">Beim Import gewinnt je Baugruppe der neuere Stand. Baugruppen, die es nur auf diesem Gerät gibt, bleiben erhalten.</p></div>
+ <div class="box"><h3>Updates</h3><p>App-Version ${esc(String(window.__VER).replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/,'$3.$2.$1 $4:$5'))}. Neue Versionen meldet die App von selbst unten am Bildschirm.</p><div class="bar"><button type="button" id="dUpd">Nach Updates suchen</button></div></div>
+ <div class="box"><h3>Startdaten</h3><p>Lädt die mitgelieferten Baugruppen neu. Deine eigenen Baugruppen bleiben, die mitgelieferten werden auf den Auslieferungsstand zurückgesetzt.</p><div class="bar"><button type="button" class="del" id="dReset">Startdaten neu laden</button></div></div>`;
+ $('dExp').onclick=()=>{const t=new Date(),z=x=>String(x).padStart(2,'0');offer(`Baugruppen_${t.getFullYear()}-${z(t.getMonth()+1)}-${z(t.getDate())}.json`,JSON.stringify({app:'baugruppen',version:1,exportiert:t.toISOString(),baugruppen:Object.fromEntries(items)},null,1))};
+ $('dImp').onclick=()=>$('impFile').click();
+ $('dUpd').onclick=()=>{if(window.checkUpdate)checkUpdate(true);else toast('Updates gibt es nur in der installierten App')};
+ const r=$('dReset');r.onclick=async()=>{if(r.dataset.sure!=='1'){r.dataset.sure='1';r.textContent='Wirklich? Nochmal tippen';setTimeout(()=>{r.dataset.sure='';r.textContent='Startdaten neu laden'},4000);return}
+  try{const j=await (await fetch('startdaten.json',{cache:'no-store'})).json();Object.entries(j).forEach(([k,v])=>items.set(k,v));persist();toast('Startdaten geladen');renderData()}catch(e){msg('Startdaten konnten nicht geladen werden.')}};
+}
+$('impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const j=JSON.parse(await f.text());const src=j.baugruppen||j;let neu=0,akt=0,alt=0;
+  Object.entries(src).forEach(([id,d])=>{if(!d||typeof d!=='object'||!d.name)return;id=slug(id);const o=items.get(id);
+   if(!o){items.set(id,d);neu++}else if((d.geaendert||'')>(o.geaendert||'')){items.set(id,d);akt++}else alt++});
+  persist();msg(`Import fertig: ${neu} neu, ${akt} aktualisiert, ${alt} unverändert (hier war der Stand neuer oder gleich).`);route();
+ }catch(err){msg('Die Datei ist keine gültige Baugruppen-Sicherung.')}};
+
+// ===== Etiketten =====
+const FMT={klein:{w:70,h:37,cols:3,rows:8,mx:0,my:0.5,name:'Klein 70 × 37 mm, 24 pro A4-Bogen (z. B. Avery 3474)'},gross:{w:105,h:57,cols:2,rows:5,mx:0,my:5.5,name:'Groß 105 × 57 mm, 10 pro A4-Bogen'}};
+let lblSel=null,lblFmt='klein';
+function renderLabels(){
+ const all=[...items.entries()].sort((a,b)=>(a[1].ordnung??99)-(b[1].ordnung??99));
+ if(!lblSel)lblSel=new Map(all.map(([id])=>[id,1]));
+ $('view').innerHTML=`<p class="note"><a href="#start">← Alle Baugruppen</a></p><h2>QR-Etiketten drucken</h2>
+ <p style="max-width:70ch">Wähle die Baugruppen und wie viele Etiketten du je brauchst. Die App erzeugt ein PDF im Format A4, das du in Originalgröße (100 %, nicht „an Seite anpassen“) auf Etikettenbogen oder normales Papier druckst. Der QR-Code enthält die Adresse dieser App mit dem Code der Baugruppe. Mit der Handykamera gescannt, öffnet er direkt die Baugruppe.</p>
+ <div class="bar"><select id="lFmt" style="width:auto" aria-label="Etikettenformat">${Object.entries(FMT).map(([k,v])=>`<option value="${k}" ${k===lblFmt?'selected':''}>${v.name}</option>`).join('')}</select><button type="button" id="lAll">Alle</button><button type="button" id="lNone">Keine</button><button type="button" class="pri" id="lPdf">PDF erzeugen</button></div>
+ <div class="lbls">${all.map(([id,d])=>`<label class="lbl" style="margin:0;font-weight:400"><input type="checkbox" data-c="${esc(id)}" ${lblSel.has(id)?'checked':''}><span class="prev">${qrSvg(url(d.code||id))}<div><b>${esc(d.code)}</b>${esc(d.name)}</div></span><input type="number" min="1" max="50" value="${lblSel.get(id)||1}" data-n="${esc(id)}" aria-label="Anzahl"></label>`).join('')}</div>`;
+ $('lFmt').onchange=e=>lblFmt=e.target.value;
+ $('view').querySelectorAll('[data-c]').forEach(c=>c.onchange=()=>{const id=c.dataset.c;if(c.checked)lblSel.set(id,+$('view').querySelector(`[data-n="${CSS.escape(id)}"]`).value||1);else lblSel.delete(id)});
+ $('view').querySelectorAll('[data-n]').forEach(n=>n.onchange=()=>{if(lblSel.has(n.dataset.n))lblSel.set(n.dataset.n,Math.max(1,+n.value||1))});
+ $('lAll').onclick=()=>{lblSel=new Map(all.map(([id])=>[id,1]));renderLabels()};
+ $('lNone').onclick=()=>{lblSel=new Map();renderLabels()};
+ $('lPdf').onclick=()=>labelsPdf([...lblSel.entries()],lblFmt);
+}
+let pdfLib=null;
+function loadPdf(){return pdfLib||(pdfLib=new Promise((res,rej)=>{const s=document.createElement('script');s.src='jspdf.umd.min.js';s.onload=()=>res(window.jspdf.jsPDF);s.onerror=()=>{pdfLib=null;rej()};document.head.appendChild(s)}))}
+const pdfTxt=s=>String(s??'').replace(/[″]/g,'"').replace(/[–—]/g,'-').replace(/[^\x20-\x7e\xa0-\xff]/g,'');
+async function labelsPdf(sel,fk){
+ const list=[];sel.forEach(([id,n])=>{const d=items.get(id);if(d)for(let i=0;i<n;i++)list.push([id,d])});
+ if(!list.length){msg('Bitte mindestens eine Baugruppe auswählen.');return}
+ msg('PDF wird erzeugt …');
+ let J;try{J=await loadPdf()}catch(e){msg('Die PDF-Bibliothek konnte nicht geladen werden. Prüfe die Internetverbindung.');return}
+ const F=FMT[fk],doc=new J({unit:'mm',format:'a4'}),per=F.cols*F.rows;
+ list.forEach(([id,d],k)=>{
+  if(k&&k%per===0)doc.addPage();const p=k%per,x=F.mx+(p%F.cols)*F.w,y=F.my+Math.floor(p/F.cols)*F.h;
+  const pad=F.h*0.08,qs=F.h-2*pad,m=qrMatrix(url(d.code||id)),n=m.length,mod=qs/n;
+  doc.setFillColor(0,0,0);m.forEach((row,r)=>row.forEach((on,c)=>{if(on)doc.rect(x+pad+c*mod,y+pad+r*mod,mod+0.01,mod+0.01,'F')}));
+  const tx=x+pad*2+qs,tw=x+F.w-pad-tx;
+  doc.setDrawColor(200);doc.setLineWidth(0.1);doc.rect(x+0.5,y+0.5,F.w-1,F.h-1);
+  doc.setFont('helvetica','bold');doc.setFontSize(fk==='gross'?22:14);doc.text(pdfTxt(d.code),tx,y+pad+(fk==='gross'?8:5));
+  doc.setFont('helvetica','normal');doc.setFontSize(fk==='gross'?11:7.5);
+  const lines=doc.splitTextToSize(pdfTxt(d.name),tw).slice(0,fk==='gross'?3:3);doc.text(lines,tx,y+pad+(fk==='gross'?15:10));
+  doc.setFontSize(fk==='gross'?8:6);doc.setTextColor(110);doc.text(pdfTxt('Trockenregal'+(d.version?' · '+d.version:'')),tx,y+F.h-pad);doc.setTextColor(0);
+ });
+ await offer(list.length===1?'Etikett_'+list[0][1].code+'.pdf':'QR-Etiketten_Trockenregal.pdf',doc.output('blob'));
+}
+
+// ===== Routing =====
+function route(){
+ const h=location.hash.slice(1);
+ if(h==='etiketten')renderLabels();else if(h==='daten')renderData();else if(cur()){renderDetail(cur())}else renderList();
+}
+let lastRoute='';
+addEventListener('hashchange',()=>{const r=location.hash;if(r!==lastRoute){tab='bom';bomQ='';lastRoute=r}route();scrollTo(0,0)});
+$('find').addEventListener('input',()=>{if(location.hash&&location.hash!=='#start'){history.replaceState(null,'','#start')}renderList()});
+$('find').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=slug($('find').value.trim().replace(/^.*#/,''));if(items.has(v)){$('find').value='';location.hash=v}}});
+$('bNew').onclick=()=>openEdit(null);
+$('bLbl').onclick=()=>{location.hash='etiketten'};
+$('bDat').onclick=()=>{location.hash='daten'};
+lastRoute=location.hash;route();
+
+// ===== Daten laden =====
+(async()=>{
+ let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}
+ if(raw){try{items=new Map(Object.entries(JSON.parse(raw)))}catch(e){msg('Gespeicherte Daten sind beschädigt. Importiere eine Sicherung.')}}
+ else{try{const j=await (await fetch('startdaten.json')).json();items=new Map(Object.entries(j));persist()}catch(e){msg('Startdaten konnten nicht geladen werden. Beim ersten Start braucht die App Internet.')}}
+ ready=true;if(/geladen …/.test($('msg').textContent))msg('');route();
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+ $('foot').textContent='Daten liegen nur auf diesem Gerät. Abgleich mit anderen Geräten über „Daten und Updates“.';
+})();
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',()=>route()));
+if(window.__STANDALONE&&'serviceWorker' in navigator&&location.protocol==='https:'){
+ let REG=null,shown=false;
+ const banner=fn=>{if(shown)return;shown=true;const b=document.createElement('div');b.className='upd';b.innerHTML='<span>Neue Version verfügbar</span><button class="pri" type="button">App aktualisieren</button>';document.body.appendChild(b);b.querySelector('button').onclick=()=>{b.querySelector('button').textContent='Wird geladen …';fn();};};
+ const hard=async()=>{try{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('bgw-')&&k!=='bgw-fonts').map(k=>caches.delete(k)));const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()));}catch(e){}location.replace(location.pathname+'?u='+Date.now()+location.hash);};
+ const apply=async()=>{if(REG&&REG.waiting){REG.waiting.postMessage('skip');setTimeout(hard,4000);return;}try{if(REG)await REG.update();}catch(e){}setTimeout(()=>{if(REG&&REG.waiting){REG.waiting.postMessage('skip');setTimeout(hard,3000);}else hard();},2500);};
+ const offerUpd=()=>banner(apply);
+ window.checkUpdate=async manual=>{try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});const j=await r.json();if(+j.v>+(window.__VER||0)){offerUpd();if(manual)toast('Neue Version gefunden');return true;}if(manual)toast('Du hast schon die neueste Version');}catch(e){if(manual)toast('Keine Verbindung, Prüfung nicht möglich');}return false;};
+ navigator.serviceWorker.register('sw.js').then(reg=>{REG=reg;if(reg.waiting&&navigator.serviceWorker.controller)offerUpd();
+  const watch=w=>{if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)offerUpd();});};watch(reg.installing);
+  reg.addEventListener('updatefound',()=>watch(reg.installing));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){reg.update().catch(()=>{});checkUpdate(false);}});
+  let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl){rl=true;location.reload();}});}).catch(()=>{});
+ setTimeout(()=>checkUpdate(false),2500);setInterval(()=>checkUpdate(false),20*60000);}
+}
+</script>
+</body>
+</html>
