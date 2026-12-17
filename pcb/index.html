@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.__STANDALONE=true;window.__VERSION="202612171530";window.__VER=202612171530;</script>
+<script>window.__STANDALONE=true;window.__VERSION="202612171545";window.__VER=202612171545;</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -2023,6 +2023,17 @@ function v3Part(M,S,Lb,AT,p,rec){const f=fpOf(p);if(!f)return;const key=fpKey(p)
  // Gull-Wing-Beinchen als gebogenes Profil
  const gull=(xa,xb,y,w,zt)=>{const s=Math.sign(xb-xa)||1,t=0.15,x1=xa,x2=xa+s*0.35,x3=xb-s*0.25,x4=xb+s*0.25;const pr=s>0?[[x1,zt],[x2+0.05,zt],[x3+0.05,0.0],[x4,0.0],[x4,t],[x3-0.05,t],[x2-0.05,zt+t],[x1,zt+t]]:[[x1,zt+t],[x2+0.05,zt+t],[x3+0.05,t],[x4,t],[x4,0],[x3-0.05,0],[x2-0.05,zt],[x1,zt]];M.extrude(rec,pr,y-w/2,y+w/2,C3.tin,0.95);};
  const bb=f.bb||[-1,-1,1,1],kind=String(key).startsWith('U:')?'U':a[0],col=v=>hex3(LEDC[String(v||'').toLowerCase()]||'#ff3b30');
+ if(kind==='U'&&/wiz850io/i.test(key)){/* WIZnet WIZ850io: Modulplatine auf Stiftleisten + RJ45-Buchse (Öffnung Richtung -y) */
+  const zp=2.5,zb=zp+1.6,zj=zb+13.3,mt=[0.78,0.79,0.81],dk=[0.03,0.03,0.035];pins();
+  for(const x of [-10.16,10.16])R(x-1.27,-7.37,x+1.27,7.87,0,zp,C3.blk,0.15,0.15,0.2);
+  R(-11.5,-12.5,11.5,12.5,zp,zb,[0.08,0.32,0.18],0.3,0.6,0.2);
+  for(const q of pads)M.lathe(rec,q.x,q.y,[[0.55,zb],[0.5,zb+0.5],[0.3,zb+1.6],[0,zb+1.7]],C3.tin,0.95,12);
+  R(-8,-15.9,8,10.85,zb,zj,mt,0.9,0.4,0.3);
+  B(-6,-15.98,6,-15.85,zb+1.6,zb+10.6,dk,0.1);B(-2.2,-15.99,2.2,-15.86,zb+0.6,zb+1.7,dk,0.1);
+  for(let i=0;i<8;i++){const x=-3.15+i*0.9;B(x-0.17,-16.0,x+0.17,-15.97,zb+8.4,zb+10.2,C3.gold,0.95);}
+  B(-7.6,-16.0,-6.3,-15.9,zb+11.0,zb+12.6,[0.1,0.85,0.25],0.5);B(6.3,-16.0,7.6,-15.9,zb+11.0,zb+12.6,[0.98,0.72,0.08],0.5);
+  label('WIZ850io',0,-4,11,2.2,zj,[0.35,0.36,0.38],false,true);label('W5500 LAN',0,0,9,1.6,zj,[0.4,0.41,0.43]);
+  shadow(-11.5,-15.9,11.5,12.5,0.6);return;}
  if(/^R(0603|0805|1206|1812)$/.test(kind)){const q1=pads[0],d=Math.abs(q1.x),len=2*d+q1.w*0.12,wd=q1.h*0.92,e=len*0.2,h=Math.max(0.45,H*0.85);
   const body=p.t==='R'?C3.wht:p.t==='C'||p.t==='CP'?C3.cer:p.t==='FUSE'?[0.66,0.70,0.22]:p.t==='L'?[0.22,0.22,0.24]:p.t==='LED'?[0.95,0.95,0.92]:[0.3,0.3,0.32];
   R(-len/2+e*0.6,-wd/2,len/2-e*0.6,wd/2,0.04,h,body,0.15,0.06,0.05,{top:p.t==='R'?[0.08,0.08,0.09]:body});
