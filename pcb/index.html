@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.__STANDALONE=true;window.__VERSION="202612171900";window.__VER=202612171900;</script>
+<script>window.__STANDALONE=true;window.__VERSION="202612171945";window.__VER=202612171945;</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -542,8 +542,58 @@ const FGL={};for(const k in FONT)FGL[k]=FONT[k].split(';').map(s=>s.trim().split
 function textSegs(str,x,y,h,ang=0,mir=false){const u=h/6,s=String(str).toUpperCase().replace(/[ÄÖÜ]/g,c=>({Ä:'A',Ö:'O',Ü:'U'})[c]).replace(/µ/g,'U'),wd=s.length*6*u-2*u,out=[];const c=Math.cos(ang),sn=Math.sin(ang);
  for(let i=0;i<s.length;i++){const gl=FGL[s[i]];if(!gl)continue;const ox=-wd/2+i*6*u;for(const pl of gl)for(let j=0;j+3<pl.length;j+=2){let pts=[[ox+pl[j]*u,(pl[j+1]-3)*u],[ox+pl[j+2]*u,(pl[j+3]-3)*u]];pts=pts.map(([a,b])=>{if(mir)a=-a;return [x+a*c-b*sn,y+a*sn+b*c];});out.push([pts[0][0],pts[0][1],pts[1][0],pts[1][1]]);}}
  return out;}
-function fpSilk(p,rec){const f=fpOf(p),o=f.silk.map(s=>{const a=xf(rec,s[0],s[1]),b=xf(rec,s[2],s[3]);return [a[0],a[1],b[0],b[1]];});
- const [ax,ay]=xf(rec,(f.bb[0]+f.bb[2])/2,f.bb[1]-0.9);const ang=((rec.r||0)%180)*Math.PI/180;if(p.ref)o.push(...textSegs(p.ref,ax,ay,1.0,ang,rec.side==='B'));return o;}
+function fpSilk(p,rec,PP){const f=fpOf(p),o=f.silk.map(s=>{const a=xf(rec,s[0],s[1]),b=xf(rec,s[2],s[3]);return [a[0],a[1],b[0],b[1]];});
+ if(!p.ref)return o;const l=(PP||P)?refLayout(PP||P).get(p.id):null;
+ if(l&&l.r===(rec.r||0)&&l.side===rec.side){o.push(...textSegs(p.ref,rec.x+l.dx,rec.y+l.dy,l.h,l.v?Math.PI/2:0,rec.side==='B'));return o;}
+ const [ax,ay]=xf(rec,(f.bb[0]+f.bb[2])/2,f.bb[1]-0.9);const ang=((rec.r||0)%180)*Math.PI/180;o.push(...textSegs(p.ref,ax,ay,1.0,ang,rec.side==='B'));return o;}
+/* ---------- Bezeichner automatisch platzieren: Abstand zueinander, nicht auf Bohrungen/Pads ---------- */
+const RLGAP=0.35,RLDRILL=0.3,RLPAD=0.15,RLEDGE=0.3,RLW=new WeakMap();
+function refLayout(PP){if(PP===P){if(CACHE.rl)return CACHE.rl;return CACHE.rl=calcRefLayout(PP);}let r=RLW.get(PP);if(!r){r=calcRefLayout(PP);RLW.set(PP,r);}return r;}
+function rlGrid(){const m=new Map(),C=2,ks=b=>{const o=[];for(let i=Math.floor(b[0]/C);i<=Math.floor(b[2]/C);i++)for(let j=Math.floor(b[1]/C);j<=Math.floor(b[3]/C);j++)o.push(i*100003+j);return o;};
+ return {add(b,o){o.b=b;for(const k of ks(b)){let a=m.get(k);if(!a)m.set(k,a=[]);a.push(o);}},
+  find(b,f){const seen=new Set();for(const k of ks(b)){const a=m.get(k);if(!a)continue;for(const o of a){if(seen.has(o))continue;seen.add(o);if(f(o))return o;}}return null;},
+  all(b,f){let n=0;this.find(b,o=>{n+=f(o)||0;return false;});return n;}};}
+const rlOv=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
+function rlObstacles(PP){const hard={F:rlGrid(),B:rlGrid()},soft={F:rlGrid(),B:rlGrid()},both=(b,o)=>{hard.F.add(b,o);hard.B.add(b,{...o});};
+ const pads=pcbPads(PP,{pinNet:new Map()});
+ for(const q of pads){if(q.L==='TH'){const m=RLDRILL;both([q.x-q.w/2-m,q.y-q.h/2-m,q.x+q.w/2+m,q.y+q.h/2+m],{k:'drill',what:'Bohrung '+q.ref+'-'+q.num});}
+  else{const m=RLPAD;hard[q.L].add([q.x-q.w/2-m,q.y-q.h/2-m,q.x+q.w/2+m,q.y+q.h/2+m],{k:'pad',what:'Pad '+q.ref+'-'+q.num});}}
+ for(const v of PP.pcb.vias){const r=v.d/2+RLDRILL;both([v.x-r,v.y-r,v.x+r,v.y+r],{k:'drill',what:'Via'});}
+ for(const h of PP.pcb.holes){const r=h.d/2+RLDRILL;both([h.x-r,h.y-r,h.x+r,h.y+r],{k:'drill',what:'Befestigungsloch'});}
+ for(const t of PP.pcb.texts){const b=textBB(t);hard[t.side==='B'?'B':'F'].add([b[0]-RLGAP+0.3,b[1]-RLGAP+0.3,b[2]+RLGAP-0.3,b[3]+RLGAP-0.3],{k:'text',what:'Text „'+t.text+'“',id:t.id});}
+ for(const l of PP.pcb.logos){const b=logoBB(l);hard[l.side==='B'?'B':'F'].add([b[0]-RLGAP,b[1]-RLGAP,b[2]+RLGAP,b[3]+RLGAP],{k:'logo',what:'Logo'});}
+ for(const p of PP.sch.parts){if(isPow(p))continue;const rec=PP.pcb.fps[p.id];if(!rec)continue;const L=rec.side==='B'?'B':'F';
+  soft[L].add(fpBB(p,rec),{k:'body',pid:p.id});const f=fpOf(p);for(const s of f.silk){const a=xf(rec,s[0],s[1]),b=xf(rec,s[2],s[3]);soft[L].add([Math.min(a[0],b[0])-0.1,Math.min(a[1],b[1])-0.1,Math.max(a[0],b[0])+0.1,Math.max(a[1],b[1])+0.1],{k:'silk',pid:p.id,a,c:b});}}
+ return {hard,soft};}
+function calcRefLayout(PP){const out=new Map(),W=PP.pcb.w,H=PP.pcb.h,{hard,soft}=rlObstacles(PP);
+ const list=PP.sch.parts.filter(p=>!isPow(p)&&p.ref&&PP.pcb.fps[p.id]).map(p=>{const rec=PP.pcb.fps[p.id],b=fpBB(p,rec);return {p,rec,b,a:(b[2]-b[0])*(b[3]-b[1])};});
+ list.sort((x,y)=>y.a-x.a||String(x.p.ref).localeCompare(String(y.p.ref)));
+ for(const {p,rec,b} of list){const L=rec.side==='B'?'B':'F',n=String(p.ref).length,cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,v0=((rec.r||0)%180)!==0;
+  let best=null;
+  let soft2=false;const test=(x,y,h,v,base)=>{const tw=n*h-h/3,hw=(v?h:tw)/2+0.08,hh=(v?tw:h)/2+0.08,bx=[x-hw,y-hh,x+hw,y+hh];
+   if(bx[0]<RLEDGE||bx[1]<RLEDGE||bx[2]>W-RLEDGE||bx[3]>H-RLEDGE)return;
+   if(best&&base>=best.c)return;
+   if(hard[L].find(bx,o=>(!soft2||o.k==='drill')&&rlOv(bx,o.b)))return;
+   let c=base;c+=soft[L].all(bx,o=>!rlOv(bx,o.b)?0:o.k==='body'?(o.pid===p.id?1.5:3):(segBox(o.a,o.c,bx)<0.08?(o.pid===p.id?0.8:1.2):0));
+   {const bd=q=>Math.hypot(Math.max(0,q[0]-x,x-q[2]),Math.max(0,q[1]-y,y-q[3])),od=bd(b),r=od+0.01,sb=[x-r,y-r,x+r,y+r];if(od>0.5&&soft[L].find(sb,o=>o.k==='body'&&o.pid!==p.id&&bd(o.b)<od))c+=2.5;}if(soft2)c+=hard[L].all(bx,o=>rlOv(bx,o.b)?5:0);if(!best||c<best.c)best={c,x,y,h,v,bx};};
+  const run=()=>{for(const h of [1.0,0.8]){const hc=h<1?2:0;
+   for(const v of [v0,!v0]){const tw=n*h-h/3,bw=v?h:tw,bh=v?tw:h,vc=v===v0?0:0.6;let i=0;
+    for(const d of [0.4,0.9,1.5,2.2,3.0,4.0]){const t=b[1]-d-bh/2,bo=b[3]+d+bh/2,le=b[0]-d-bw/2,ri=b[2]+d+bw/2;
+     const P8=[[cx,t],[cx,bo],[le,cy],[ri,cy],[b[0]+bw/2,t],[b[2]-bw/2,t],[b[0]+bw/2,bo],[b[2]-bw/2,bo],[le,b[1]+bh/2],[ri,b[1]+bh/2],[le,b[3]-bh/2],[ri,b[3]-bh/2]];
+     for(const [x,y] of P8)test(x,y,h,v,hc+vc+(i++)*0.01+d*0.4);}
+    test(cx,cy,h,v,hc+vc+1.6);}
+   if(best&&best.c<1.5)break;}};run();
+  const bad=!best;if(bad){soft2=true;run();}if(!best){const f=fpOf(p),[ax,ay]=xf(rec,(f.bb[0]+f.bb[2])/2,f.bb[1]-0.9),tw=n-1/3,hw=(v0?1:tw)/2+0.08,hh=(v0?tw:1)/2+0.08;best={x:ax,y:ay,h:1,v:v0,bx:[ax-hw,ay-hh,ax+hw,ay+hh]};}
+  out.set(p.id,{dx:best.x-rec.x,dy:best.y-rec.y,h:best.h,v:best.v,r:rec.r||0,side:rec.side,bad,bx:best.bx,ref:p.ref});
+  const g=RLGAP;hard[L].add([best.bx[0]-g,best.bx[1]-g,best.bx[2]+g,best.bx[3]+g],{k:'ref',what:'Bezeichner '+p.ref});}
+ return out;}
+function silkDRC(P){const out=[],RL=refLayout(P);
+ for(const [id,l] of RL)if(l.bad)out.push({lv:'warn',msg:`Bezeichner ${l.ref}: kein freier Platz mit Abstand – liegt auf Bohrung, Pad oder anderer Beschriftung. Bauteil etwas verschieben.`,x:(l.bx[0]+l.bx[2])/2,y:(l.bx[1]+l.bx[3])/2,v:'pcb'});
+ const {hard}=rlObstacles(P);
+ for(const t of P.pcb.texts){const L=t.side==='B'?'B':'F',b=textBB(t),bx=[b[0]+0.3,b[1]+0.3,b[2]-0.3,b[3]-0.3];
+  const o=hard[L].find(bx,o=>o.id!==t.id&&rlOv(bx,o.b));if(o){out.push({lv:'warn',msg:`Text „${t.text}“ liegt zu nah an ${o.what} – verschieben`,x:t.x,y:t.y,v:'pcb'});continue;}
+  for(const [id,l] of RL){if((l.side==='B'?'B':'F')!==L)continue;const g=RLGAP,r=[l.bx[0]-g,l.bx[1]-g,l.bx[2]+g,l.bx[3]+g];if(rlOv(bx,r)){out.push({lv:'warn',msg:`Text „${t.text}“ liegt zu nah am Bezeichner ${l.ref}`,x:t.x,y:t.y,v:'pcb'});break;}}}
+ return out;}
 
 /* ---------- Projekt ---------- */
 function emptyProject(name){return {id:uid(),name:name||'Neues Projekt',ver:1,upd:Date.now(),sch:{parts:[],wires:[],labels:[],sheets:['Blatt 1'],nc:[]},fplib:{},symlib:{},pcb:{w:60,h:40,rad:1,grid:1.27,fps:{},tracks:[],vias:[],holes:[],pours:[],texts:[],logos:[],mask:'gruen',finish:'hasl',rules:{clr:0.25,tw:0.5,pw:0.8,vd:0.8,vh:0.4,edge:0.4,minw:0.2,mind:0.3,tent:1,th:1,thw:0.4}}};}
@@ -689,6 +739,7 @@ function drc(P,NL,C){NL=NL||netlist(P);C=C||pcbConn(P,NL);const out=[],R=P.pcb.r
   else if(!c.ok)out.push({lv:c.usb?'err':'warn',msg:`${p.ref}: ${what} liegt ${de2(c.dist)} mm vom Platinenrand entfernt – Stecker an den Rand setzen`,x:rec.x,y:rec.y,v:'pcb',conn:p.id});
   else{const S=c.side,co=S==='t'?[bb[0]+0.3,0,bb[2]-0.3,bb[1]]:S==='b'?[bb[0]+0.3,bb[3],bb[2]-0.3,P.pcb.h]:S==='l'?[0,bb[1]+0.3,bb[0],bb[3]-0.3]:[bb[2],bb[1]+0.3,P.pcb.w,bb[3]-0.3];
    for(const [q,qb] of bbs){if(q===p||partH(q)<=2.5)continue;if(qb[0]<co[2]&&qb[2]>co[0]&&qb[1]<co[3]&&qb[3]>co[1])out.push({lv:'err',msg:`${q.ref} steht vor der ${what} von ${p.ref} – Kabel kann nicht eingeführt werden`,x:(qb[0]+qb[2])/2,y:(qb[1]+qb[3])/2,v:'pcb'});}}}
+ out.push(...silkDRC(P));
  out.push(...pourIslands(P,NL));
  if(C.open)out.push({lv:'warn',msg:`${C.open} Verbindung${C.open>1?'en':''} noch nicht verlegt (Luftlinien)`,x:C.rats[0].x1,y:C.rats[0].y1,v:'pcb',rats:1});
  return out;}
@@ -723,7 +774,7 @@ function gerberFiles(P){setUserFP(P.fplib);const NL=netlist(P),C=pcbConn(P,NL),R
   files.push([nm+(L==='F'?'.GTL':'.GBL'),g.out()]);
   const m=Gb(`Soldermask,${L==='F'?'Top':'Bot'}`,'Negative');for(const pd of C.pads)if(onL(pd,L))m.flash(pd.x,pd.y,pd.s,pd.w+0.1,pd.h+0.1);if(!R.tent)for(const v of C.V)m.flash(v.x,v.y,'C',v.d+0.1,v.d+0.1);for(const h of holes)m.flash(h.x,h.y,'C',h.d+0.2,h.d+0.2);files.push([nm+(L==='F'?'.GTS':'.GBS'),m.out()]);
   const pa=Gb(`Paste,${L==='F'?'Top':'Bot'}`);for(const pd of C.pads)if(pd.L===L)pa.flash(pd.x,pd.y,pd.s,pd.w,pd.h);files.push([nm+(L==='F'?'.GTP':'.GBP'),pa.out()]);
-  const s=Gb(`Legend,${L==='F'?'Top':'Bot'}`);for(const p of P.sch.parts){if(isPow(p))continue;const rec=P.pcb.fps[p.id];if(!rec||rec.side!==L)continue;for(const q of fpSilk(p,rec))s.line(q[0],q[1],q[2],q[3],0.15);}
+  const s=Gb(`Legend,${L==='F'?'Top':'Bot'}`);for(const p of P.sch.parts){if(isPow(p))continue;const rec=P.pcb.fps[p.id];if(!rec||rec.side!==L)continue;for(const q of fpSilk(p,rec,P))s.line(q[0],q[1],q[2],q[3],0.15);}
   for(const t of P.pcb.texts){if(t.side!==L)continue;for(const q of textSegs(t.text,t.x,t.y,t.h,(t.r||0)*Math.PI/180,t.side==='B'))s.line(q[0],q[1],q[2],q[3],Math.max(0.12,t.h*0.12));}
   for(const l of P.pcb.logos){if(l.side!==L)continue;const ps=l.w/l.px.w,hh=l.w*l.px.h/l.px.w,x0=l.x-l.w/2,y0=l.y-hh/2,mir=l.side==='B';l.px.rows.forEach((row,j)=>{for(let i=0;i<row.length;i+=2){const xa=mir?x0+l.w-(row[i]+row[i+1])*ps:x0+row[i]*ps,xb=xa+row[i+1]*ps,ya=y0+j*ps,yb=ya+ps;s.region([xa,ya,xb,ya,xb,yb,xa,yb]);}});}
   files.push([nm+(L==='F'?'.GTO':'.GBO'),s.out()]);}
